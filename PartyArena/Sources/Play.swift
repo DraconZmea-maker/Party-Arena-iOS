@@ -26,6 +26,7 @@ final class PlayScene: ArenaScene {
     private var started=false, finished=false, pausedGame=false
     private var holder=0, signal=0.0, memoryIndex=0
     private var memoryPattern:[Int]=[]
+    private var memoryProgress=[Int](repeating:0,count:4)
     private var countdown:SKLabelNode?
     private var hud:SKLabelNode?
     private var overlay:[SKNode]=[]
@@ -132,7 +133,24 @@ final class PlayScene: ArenaScene {
         } else {fighters[id].velocity.dx += fighters[id].input.dx*110;fighters[id].velocity.dy += fighters[id].input.dy*110;fighters[id].cooldown=0.35}
     }
     private func reaction(_ id:Int){if elapsed>=signal && phase==0 {fighters[id].score+=2;phase=1;signal=elapsed+Double.random(in:1.3...3)} else {fighters[id].score-=1}}
-    private func memoryTap(_ id:Int){guard elapsed>=signal else{return};let expected=memoryPattern[memoryIndex];if id==expected {fighters[id].score+=1;memoryIndex+=1;if memoryIndex==memoryPattern.count {memoryIndex=0;memoryPattern.append(Int.random(in:0..<4));signal=elapsed+2}} else {fighters[id].score-=1;memoryIndex=0;signal=elapsed+1}}
+    private func memoryTap(_ id:Int){
+        guard elapsed>=signal else{return}
+        let move=fighters[id].input
+        let selected: Int
+        if fighters[id].human {
+            selected = abs(move.dx)>abs(move.dy) ? (move.dx<0 ? 0:1) : (move.dy>0 ? 2:3)
+        } else { selected=memoryPattern[memoryProgress[id]] }
+        if selected == memoryPattern[memoryProgress[id]] {
+            memoryProgress[id]+=1
+            if memoryProgress[id] == memoryPattern.count {
+                fighters[id].score+=memoryPattern.count
+                memoryProgress[id]=0
+                memoryPattern.append(Int.random(in:0..<4))
+                signal=elapsed+2
+            }
+        } else {fighters[id].score=max(0,fighters[id].score-1);memoryProgress[id]=0}
+        fighters[id].cooldown=0.35
+    }
     override func touchesBegan(_ touches:Set<UITouch>,with event:UIEvent?){
         for touch in touches {
             let point=touch.location(in:self),hit=atPoint(point)
@@ -187,6 +205,7 @@ final class PlayScene: ArenaScene {
         mechanics(dt)
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha=0.25}}
         hud?.text="\(Int(clock)) с    " + fighters.enumerated().map{"\(["🔴","🔵","🟢","🟡"][$0.offset]): \($0.element.score)"}.joined(separator:"     ")
+        if game==24 {hud?.text = elapsed<signal ? "Запоминай: \(memoryPattern.map{["⬅️","➡️","⬆️","⬇️"][$0]}.joined())" : "Повтори джойстиком и кнопкой ●: \(memoryPattern.count) шагов"}
         if [3,6,7,8,16,26,29].contains(game) && fighters.filter({$0.alive}).count<=1 && participants>1 {endGame()}
     }
     private func bot(_ id:Int,_ dt:Double){
@@ -205,7 +224,7 @@ final class PlayScene: ArenaScene {
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}
         if game==7 && holder==id {fire(id)}
         if game==23 && elapsed>signal+Double([0.8,0.4,0.12][difficulty]) {fire(id)}
-        if game==24 && elapsed>signal+0.3 {fire(memoryPattern[memoryIndex])}
+        if game==24 && elapsed>signal+0.3 {fire(id)}
         if game==28 && Double.random(in:0...1)<0.12 {fire(id)}
     }
     private func mechanics(_ dt:Double){

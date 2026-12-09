@@ -61,7 +61,7 @@ final class LibraryScene: ArenaScene {
     var page=0
     var bots=0
     let random: Bool
-    init(size: CGSize, controller: GameController, players: Int, random: Bool = false) { playersCount=players; self.random=random; super.init(size:size,controller:controller) }
+    init(size: CGSize, controller: GameController, players: Int, random: Bool = false) { playersCount=players; self.random=random; bots = players == 1 ? 1 : 0; super.init(size:size,controller:controller) }
     required init?(coder:NSCoder) { fatalError() }
     override func didMove(to view:SKView) { if random { start(Int.random(in:0..<30)); return }; draw() }
     func draw() {
@@ -156,8 +156,15 @@ final class TournamentSetupScene: ArenaScene {
 }
 
 final class Tournament {
-    let games:[Int], humans:Int
+    var games:[Int]
+    let humans:Int
     var round=0, scores=[Int](repeating:0,count:4)
     init(games:[Int],humans:Int){self.games=games;self.humans=humans}
-    func award(_ order:[Int]) { for (rank,id) in order.enumerated() where id<4 {scores[id] += max(0,3-rank)};round += 1 }
+    func award(_ order:[Int]) {
+        for (rank,id) in order.enumerated() where id<4 { scores[id] += max(0,3-rank) }
+        round += 1
+        if round == games.count && scores.filter({ $0 == scores.max() }).count > 1 {
+            games.append(Int.random(in:0..<MiniGame.all.count))
+        }
+    }
 }

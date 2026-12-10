@@ -68,7 +68,10 @@ struct MiniGame {
         .init(title:"Метеоритный дождь",rule:"Избегай падающих метеоритов",symbol:"☄️"),
         .init(title:"Полицейская погоня",rule:"Лови беглецов или убегай",symbol:"🚓"),
         .init(title:"Гонки на лошадях",rule:"Перепрыгни барьеры и выиграй",symbol:"🐎"),
-        .init(title:"Королевская битва",rule:"Выживи в сужающемся круге",symbol:"👑")
+        .init(title:"Королевская битва",rule:"Выживи в сужающемся круге",symbol:"👑"),
+        .init(title:"Зубы крокодила",rule:"По очереди нажимайте на зубы — опасный зуб выбивает игрока",symbol:"🐊"),
+        .init(title:"Светофор",rule:"Нажми кнопку первым, когда загорится зелёный",symbol:"🚦"),
+        .init(title:"Счастливый сундук",rule:"Выбери сундук и получи случайные очки",symbol:"🎁")
     ]
 }
 
@@ -82,6 +85,7 @@ final class Store {
     var effects: Float { get { defaults.object(forKey:"effects") as? Float ?? 0.7 } set { defaults.set(newValue,forKey:"effects") } }
     var haptics: Bool { get { defaults.object(forKey:"haptics") as? Bool ?? true } set { defaults.set(newValue,forKey:"haptics") } }
     var controlSize: Int { get { defaults.integer(forKey:"controls") } set { defaults.set(newValue,forKey:"controls") } }
+    var interfaceScale: Int { get { defaults.integer(forKey:"interfaceScale") } set { defaults.set(newValue,forKey:"interfaceScale") } }
     var totalTime: TimeInterval { defaults.double(forKey:"totalTime") + Date().timeIntervalSince(activeSince) }
     func flushTime() { defaults.set(totalTime,forKey:"totalTime"); activeSince = Date() }
     func resumeTime() { activeSince = Date() }
@@ -93,3 +97,4 @@ final class Store {
     var tournaments: Int { defaults.integer(forKey:"tournaments") }
     func wins(_ id: Int) -> Int { defaults.integer(forKey:"win\(id)") }
 }
+

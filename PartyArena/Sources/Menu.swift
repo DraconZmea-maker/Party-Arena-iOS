@@ -283,7 +283,7 @@ final class TournamentResultScene: ArenaScene {
         } else {
             for i in 0..<55 {
                 let bit=SKShapeNode(rectOf:CGSize(width:5,height:9))
-                bit.fillColor=SKColor.players[i%4];bit.strokeColor=.clear
+                bit.fillColor=SKColor.players[i%4];bit.strokeColor = .clear
                 bit.position=CGPoint(x:CGFloat.random(in:-350...350),y:185)
                 bit.zPosition=8;addChild(bit)
                 bit.run(.sequence([.wait(forDuration:Double(i%10)*0.12),

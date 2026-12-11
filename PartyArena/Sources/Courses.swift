@@ -57,39 +57,39 @@ final class CourseScene: ArenaScene {
         path.closeSubpath()
         let verge=SKShapeNode(path:path)
         verge.strokeColor=track==1 ? .systemOrange:track==3 ? .white:.systemGreen
-        verge.lineWidth=88;verge.fillColor=.clear;verge.zPosition = -2;addChild(verge)
+        verge.lineWidth=88;verge.fillColor = .clear;verge.zPosition = -2;addChild(verge)
         let road=SKShapeNode(path:path)
-        road.strokeColor=SKColor(white:0.22,alpha:1);road.lineWidth=65;road.fillColor=.clear
+        road.strokeColor=SKColor(white:0.22,alpha:1);road.lineWidth=65;road.fillColor = .clear
         road.zPosition = -1;addChild(road)
         let stripe=SKShapeNode(path:path)
-        stripe.strokeColor=.white.withAlphaComponent(0.65);stripe.lineWidth=2
+        stripe.strokeColor = .white.withAlphaComponent(0.65);stripe.lineWidth=2
         stripe.zPosition=0;addChild(stripe)
         let finish=SKShapeNode(rectOf:CGSize(width:5,height:65))
-        finish.position=CGPoint(x:-205,y:-70);finish.fillColor=.white;finish.strokeColor=.black
+        finish.position=CGPoint(x:-205,y:-70);finish.fillColor = .white;finish.strokeColor = .black
         finish.zPosition=1;addChild(finish)
         for (index,point) in racePoints.enumerated() where index%2==0 {
-            let marker=SKShapeNode(circleOfRadius:5);marker.fillColor=.systemYellow;marker.strokeColor=.clear
+            let marker=SKShapeNode(circleOfRadius:5);marker.fillColor = .systemYellow;marker.strokeColor = .clear
             marker.position=point;marker.zPosition=2;addChild(marker)
         }
     }
     private func drawParkour(){
         let ground=SKShapeNode(rectOf:CGSize(width:540,height:220))
-        ground.fillColor=.systemTeal.withAlphaComponent(0.15);ground.strokeColor=.clear
+        ground.fillColor = .systemTeal.withAlphaComponent(0.15);ground.strokeColor = .clear
         ground.zPosition = -2;addChild(ground)
         for i in 0..<8 {
             let x=CGFloat(i)*67-220
             let block=SKShapeNode(rectOf:CGSize(width:i%3==0 ? 32:44,height:12),cornerRadius:3)
             block.position=CGPoint(x:x,y:CGFloat(i%3)*25-102)
-            block.fillColor=i%4==0 ? .systemRed:.systemGray;block.strokeColor=.white
+            block.fillColor=i%4==0 ? .systemRed:.systemGray;block.strokeColor = .white
             block.name="obstacle\(i)";addChild(block)
             if i%3==1 {
                 let flag=SKShapeNode(rectOf:CGSize(width:3,height:45))
-                flag.position=CGPoint(x:x+20,y:-66);flag.fillColor=.systemGreen;flag.strokeColor=.clear
+                flag.position=CGPoint(x:x+20,y:-66);flag.fillColor = .systemGreen;flag.strokeColor = .clear
                 addChild(flag)
             }
         }
         let finish=SKShapeNode(rectOf:CGSize(width:8,height:205))
-        finish.position=CGPoint(x:245,y:0);finish.fillColor=.systemYellow;finish.strokeColor=.clear
+        finish.position=CGPoint(x:245,y:0);finish.fillColor = .systemYellow;finish.strokeColor = .clear
         addChild(finish)
     }
     override func touchesBegan(_ touches:Set<UITouch>,with event:UIEvent?){
@@ -205,7 +205,7 @@ final class CourseScene: ArenaScene {
             controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
         } else {
             let panel=SKShapeNode(rectOf:CGSize(width:460,height:230),cornerRadius:25)
-            panel.fillColor=.black;panel.strokeColor=.systemYellow;panel.zPosition=20;addChild(panel)
+            panel.fillColor = .black;panel.strokeColor = .systemYellow;panel.zPosition=20;addChild(panel)
             let title=label("🏆 ПОБЕДИЛ \(order[0]+1)-Й ИГРОК",at:CGPoint(x:0,y:53),size:25)
             title.zPosition=21
             button("МЕНЮ",at:CGPoint(x:0,y:-55),width:170){[weak self] in self?.controller?.openMenu()}

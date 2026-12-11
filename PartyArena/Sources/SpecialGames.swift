@@ -52,14 +52,14 @@ final class SpecialGameScene: ArenaScene {
         clear("tooth");clear("croc")
         remaining=Set(0..<12);bad=Int.random(in:0..<12)
         let face=SKShapeNode(ellipseOf:CGSize(width:330,height:205))
-        face.fillColor=.systemGreen;face.strokeColor=.white;face.lineWidth=4;face.name="croc";addChild(face)
+        face.fillColor = .systemGreen;face.strokeColor = .white;face.lineWidth=4;face.name="croc";addChild(face)
         let mouth=SKShapeNode(ellipseOf:CGSize(width:300,height:110))
-        mouth.fillColor=.systemRed;mouth.strokeColor=.white;mouth.lineWidth=3
+        mouth.fillColor = .systemRed;mouth.strokeColor = .white;mouth.lineWidth=3
         mouth.name="crocMouth";mouth.zPosition=1;addChild(mouth)
         for i in 0..<12 {
             let x=CGFloat(i%6)*49-122, y:CGFloat=i<6 ? 42:-42
             let tooth=SKShapeNode(rectOf:CGSize(width:36,height:36),cornerRadius:8)
-            tooth.fillColor=.white;tooth.strokeColor=.black;tooth.lineWidth=2
+            tooth.fillColor = .white;tooth.strokeColor = .black;tooth.lineWidth=2
             tooth.position=CGPoint(x:x,y:y);tooth.name="tooth\(i)";tooth.zPosition=5;addChild(tooth)
         }
         heading("Ход: \(player(turn)) • зубов: \(remaining.count)")
@@ -82,7 +82,7 @@ final class SpecialGameScene: ArenaScene {
     private func drawSignal(){
         clear("signal")
         let light=SKShapeNode(circleOfRadius:60)
-        light.fillColor=phase==0 ? .red:.green;light.strokeColor=.white;light.lineWidth=4
+        light.fillColor=phase==0 ? .red:.green;light.strokeColor = .white;light.lineWidth=4
         light.name="signal";addChild(light)
         heading(phase==0 ? "Ждите зелёный свет" : "НАЖИМАЙ! Реакция в миллисекундах")
     }
@@ -94,7 +94,7 @@ final class SpecialGameScene: ArenaScene {
             box.fillColor=SKColor.players[id].withAlphaComponent(0.13)
             box.strokeColor=SKColor.players[id];box.position=center;box.name="targetBox\(id)";addChild(box)
             let x=center.x+CGFloat.random(in:-60...60),y=center.y+CGFloat.random(in:-64...64)
-            let bull=SKShapeNode(circleOfRadius:17);bull.fillColor=.red;bull.strokeColor=.white;bull.lineWidth=5
+            let bull=SKShapeNode(circleOfRadius:17);bull.fillColor = .red;bull.strokeColor = .white;bull.lineWidth=5
             bull.position=CGPoint(x:x,y:y);bull.name="target\(id)";bull.zPosition=5;addChild(bull)
         }
         heading("30 секунд • попадания: \(scores.prefix(count).map(String.init).joined(separator:" / "))")
@@ -115,7 +115,7 @@ final class SpecialGameScene: ArenaScene {
         for i in remaining {
             let x=CGFloat(i%6)*91-227,y=CGFloat(i/6)*82-48
             let box=SKShapeNode(rectOf:CGSize(width:68,height:55),cornerRadius:9)
-            box.fillColor=.brown;box.strokeColor=.systemYellow;box.lineWidth=4;box.position=CGPoint(x:x,y:y)
+            box.fillColor = .brown;box.strokeColor = .systemYellow;box.lineWidth=4;box.position=CGPoint(x:x,y:y)
             box.name="chest\(i)";addChild(box)
             symbol("✦",x,y,24,"chest\(i)")
         }
@@ -135,7 +135,7 @@ final class SpecialGameScene: ArenaScene {
         bad=Int.random(in:0...1)
         for id in 0...1 {
             let platform=SKShapeNode(rectOf:CGSize(width:155,height:55),cornerRadius:12)
-            platform.fillColor=.systemTeal;platform.strokeColor=.white;platform.lineWidth=3
+            platform.fillColor = .systemTeal;platform.strokeColor = .white;platform.lineWidth=3
             platform.position=CGPoint(x:id==0 ? -110:110,y:0);platform.name="bridge\(id)";addChild(platform)
         }
         heading("Этап \(round+1) • ход: \(player(turn))")
@@ -155,7 +155,7 @@ final class SpecialGameScene: ArenaScene {
             let x=CGFloat(i%10)*53-239,y=CGFloat(i/10)*67-66
             let card=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)
             card.fillColor=opened.contains(i) ? .systemYellow:.systemIndigo
-            card.strokeColor=.white;card.position=CGPoint(x:x,y:y);card.name="card\(i)";addChild(card)
+            card.strokeColor = .white;card.position=CGPoint(x:x,y:y);card.name="card\(i)";addChild(card)
             if opened.contains(i) {symbol(String(cards[i]+1),x,y,21,"card\(i)")}
         }
         heading("Ход: \(player(turn)) • пар: \(found.count/2)/15")
@@ -188,7 +188,7 @@ final class SpecialGameScene: ArenaScene {
             let identity=cups[position]
             let disk=SKShapeNode(circleOfRadius:31)
             disk.fillColor=phase==0 && identity<count ? SKColor.players[identity]:.systemIndigo
-            disk.strokeColor=.white;disk.lineWidth=3
+            disk.strokeColor = .white;disk.lineWidth=3
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
             disk.name="cup\(position)";addChild(disk)
         }
@@ -287,7 +287,7 @@ final class SpecialGameScene: ArenaScene {
                 botTick=0;var left=beeSpawn,hive=0
                 for i in 0..<4 {if left<bees[i] {hive=i;break};left-=bees[i]}
                 let bee=symbol("•",CGFloat.random(in:-320...320),-125,18,"bee")
-                bee.fontColor=.systemYellow
+                bee.fontColor = .systemYellow
                 bee.run(.sequence([.move(to:CGPoint(x:CGFloat(hive)*144-216,y:0),duration:0.5),.removeFromParent()]))
                 beeSpawn+=1
             }
@@ -339,7 +339,7 @@ final class SpecialGameScene: ArenaScene {
             controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
         } else {
             let shade=SKShapeNode(rectOf:CGSize(width:580,height:290),cornerRadius:25)
-            shade.fillColor=.black.withAlphaComponent(0.96);shade.strokeColor=.systemYellow;shade.zPosition=30;addChild(shade)
+            shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition=30;addChild(shade)
             let title=label("🏆 \(player(order[0]))",at:CGPoint(x:0,y:100),size:25,color:.systemYellow);title.zPosition=31
             for (rank,id) in order.enumerated(){
                 let line=label("\(rank+1). \(player(id)) • \(scores[id])",at:CGPoint(x:0,y:55-CGFloat(rank)*35),size:17)

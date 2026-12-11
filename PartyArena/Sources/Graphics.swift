@@ -93,6 +93,23 @@ enum ArenaArt {
             let planet = SKShapeNode(circleOfRadius:25)
             planet.fillColor = .systemPurple;planet.strokeColor = .cyan;planet.lineWidth = 2
             planet.position = CGPoint(x:173,y:-62);root.addChild(planet)
+        } else if mode==13 {
+            board.fillColor=SKColor(red:0.31,green:0.19,blue:0.10,alpha:1)
+            for i in 0..<12 {
+                let x=CGFloat((i*89)%500)-250,y=CGFloat((i*53)%210)-105
+                let rock=SKShapeNode(ellipseOf:CGSize(width:CGFloat(22+i%4*5),height:CGFloat(14+i%3*4)))
+                rock.fillColor=SKColor(red:0.44,green:0.36,blue:0.28,alpha:1)
+                rock.strokeColor = .black.withAlphaComponent(0.3);rock.position=CGPoint(x:x,y:y);root.addChild(rock)
+                if i%3==0 {
+                    let nugget=SKShapeNode(circleOfRadius:5);nugget.fillColor = .systemYellow
+                    nugget.strokeColor = .orange;nugget.position=CGPoint(x:x+9,y:y+5);root.addChild(nugget)
+                }
+            }
+            for x in [-225.0,215.0] {
+                let crate=SKShapeNode(rectOf:CGSize(width:36,height:31),cornerRadius:3)
+                crate.fillColor = .brown;crate.strokeColor = .orange;crate.lineWidth=4
+                crate.position=CGPoint(x:x,y:-77);root.addChild(crate)
+            }
         } else if [18,19].contains(mode) {
             for i in 0..<7 {
                 let wave = SKShapeNode(rectOf:CGSize(width:460,height:2))

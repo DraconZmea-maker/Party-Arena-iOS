@@ -22,6 +22,10 @@ jobs:
       - name: Build for arm64 iPhone
         run: |
           xcodebuild -project PartyArena.xcodeproj -scheme PartyArena -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
+      - name: Check game rules
+        run: |
+          swiftc PartyArena/Sources/RulesCore.swift Tests/main.swift -o /tmp/arena-rules-check
+          /tmp/arena-rules-check
       - name: Package and verify
         run: |
           mkdir -p dist/Payload

@@ -133,8 +133,9 @@ final class CourseScene: ArenaScene {
         for id in 0..<count where !finished[id] {
             if game==2 {drive(id,dt)} else {runParkour(id,dt)}
         }
+        let raceOrder=cars.indices.sorted{laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1]}
         hud?.text=game==2 ?
-            String(format:"%.1f с • круги %@",elapsed,laps.prefix(count).map{"\($0)/3"}.joined(separator:"  ")) :
+            String(format:"%.1f с • место %d/%d • круг %d/3",elapsed,(raceOrder.firstIndex(of:0) ?? 0)+1,count,min(3,laps[0]+1)) :
             String(format:"%.1f с • впереди %@",elapsed,["🔴","🔵","🟢","🟡"][cars.indices.max(by:{cars[$0].position.x<cars[$1].position.x}) ?? 0])
         if elapsed>=120 {end()}
     }
@@ -148,15 +149,22 @@ final class CourseScene: ArenaScene {
         velocity[id].dx += steering[id].dx*push;velocity[id].dy += steering[id].dy*push
         let speed=hypot(velocity[id].dx,velocity[id].dy),limit:CGFloat=160
         if speed>limit {velocity[id].dx*=limit/speed;velocity[id].dy*=limit/speed}
+        var nearestPoint=CGPoint.zero
         let nearest=racePoints.indices.map{index -> CGFloat in
             let a=racePoints[index],b=racePoints[(index+1)%racePoints.count]
             let dx=b.x-a.x,dy=b.y-a.y
             let t=max(0,min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/max(1,dx*dx+dy*dy)))
-            return distance(p,CGPoint(x:a.x+t*dx,y:a.y+t*dy))
+            let point=CGPoint(x:a.x+t*dx,y:a.y+t*dy),d=distance(p,point)
+            if nearestPoint == .zero || d<distance(p,nearestPoint){nearestPoint=point}
+            return d
         }.min() ?? 0
-        let offTrack=nearest>84
+        let offTrack=nearest>35
         velocity[id].dx*=offTrack ? 0.9:0.985
         velocity[id].dy*=offTrack ? 0.9:0.985
+        if nearest>57 {
+            velocity[id].dx *= -0.35;velocity[id].dy *= -0.35
+            cars[id].position=nearestPoint
+        }
         for other in cars.indices where other != id && distance(cars[other].position,p)<25 {
             velocity[id].dx *= -0.4;velocity[id].dy *= -0.4
         }

@@ -213,7 +213,7 @@ final class TournamentSetupScene: ArenaScene {
         } else {label("Игры выбираются без повторов",at:CGPoint(x:0,y:0),size:18)}
         button("НАЧАТЬ",at:CGPoint(x:0,y:-162),width:185,color:.systemGreen){[weak self] in
             guard let self = self, self.humans+self.bots>=2 else{return}
-            let games = self.manual ? self.selected : Array(MiniGame.all.indices.shuffled().prefix(self.count))
+            let games = self.manual ? self.selected : ArenaRules.tournamentGames(self.count,from:MiniGame.all.indices)
             guard games.count==self.count else{return}
             let tournament = Tournament(games:games,humans:self.humans,bots:self.bots)
             self.controller?.startGame(games[0],humans:self.humans,bots:self.bots,tournament:tournament)

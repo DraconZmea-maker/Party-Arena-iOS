@@ -39,7 +39,7 @@ final class SpecialGameScene: ArenaScene {
         if game==33 {targetSeconds=Double(Int.random(in:500...1000))/100;drawTime()}
         if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
         if game==35 {drawBridge()}
-        if game==36 {cards=(Array(0..<15)+Array(0..<15)).shuffled();drawCards()}
+        if game==36 {cards=ArenaRules.shuffledPairs();drawCards()}
         if game==37 {startCups()}
         if game==38 {startBees()}
     }
@@ -54,7 +54,7 @@ final class SpecialGameScene: ArenaScene {
     private func resetTeeth(){
         clear("tooth");clear("croc")
         phase=0
-        remaining=Set(0..<12);bad=Int.random(in:0..<12)
+        remaining=Set(0..<12);bad=ArenaRules.dangerousTooth()
         let rings=SKNode();rings.name="crocRings";rings.zPosition = -4;addChild(rings)
         for radius in stride(from:105,through:390,by:55) {
             let ring=SKShapeNode(circleOfRadius:CGFloat(radius));ring.strokeColor = .cyan.withAlphaComponent(0.18)
@@ -95,7 +95,11 @@ final class SpecialGameScene: ArenaScene {
             phase=1
             let mouth=childNode(withName:"crocMouth")
             mouth?.run(.sequence([.scaleY(to:0.03,duration:0.12),.wait(forDuration:0.32)]))
-            for node in children where node.name?.hasPrefix("croc")==true && node.name != "crocRings" {node.run(.colorize(with:.systemRed,colorBlendFactor:0.75,duration:0.15))}
+            for node in children where node.name?.hasPrefix("croc")==true && node.name != "crocRings" {
+                if let part=node as? SKShapeNode,part.name != "crocEye",part.name != "crocPupil" {
+                    part.fillColor=SKColor(red:0.48,green:0.06,blue:0.1,alpha:1)
+                }
+            }
             alive[turn]=false
             if alive.prefix(count).filter({$0}).count==1 {
                 run(.sequence([.wait(forDuration:0.45),.run{[weak self] in self?.finish()}]))

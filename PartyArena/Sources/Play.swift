@@ -40,6 +40,7 @@ final class PlayScene: ArenaScene {
     private var mazeWalls = Set<Int>()
     private var mazeRoute:[Int] = []
     private let mazeColumns = 15, mazeRows = 7
+    private var laserStart=0.0,laserAngle:CGFloat=0,laserOffset:CGFloat=0
     private let field = CGRect(x:-270,y:-125,width:540,height:250)
     private var participants:Int { min(4,humans+bots) }
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament? = nil) {
@@ -87,11 +88,9 @@ final class PlayScene: ArenaScene {
     private func setupPlayers(){
         let positions:[CGPoint]
         if game==3 || game==6 {
-            positions = participants==2 ? [CGPoint(x:-58,y:0),CGPoint(x:58,y:0)] :
-                participants==3 ? [CGPoint(x:0,y:-59),CGPoint(x:58,y:38),CGPoint(x:-58,y:38)] :
-                [CGPoint(x:-49,y:-49),CGPoint(x:49,y:49),CGPoint(x:-49,y:49),CGPoint(x:49,y:-49)]
+            positions = ArenaRules.arenaSpawns(participants)
         } else if game==12 {
-            positions=(0..<4).map{CGPoint(x:-243,y:CGFloat($0)*25-75)}
+            positions=(0..<4).map{mazePoint(mazeRoute[min($0,mazeRoute.count-1)])}
         } else {positions = [CGPoint(x:-190,y:-65),CGPoint(x:190,y:65),CGPoint(x:-190,y:65),CGPoint(x:190,y:-65)]}
         for i in 0..<participants {
             let icon = ArenaArt.avatar(i,mode:game)
@@ -161,35 +160,14 @@ final class PlayScene: ArenaScene {
     private func mazeCell(_ x:Int,_ y:Int)->Int{y*mazeColumns+x}
     private func mazePoint(_ cell:Int)->CGPoint{CGPoint(x:CGFloat(cell%mazeColumns)*35-245,y:CGFloat(cell/mazeColumns)*34-102)}
     private func buildMaze(){
-        // A depth-first spanning tree always connects start and finish; the unused edges remain walls.
         let columns=mazeColumns,rows=mazeRows
-        var visited=Set([0]),stack=[0],edges=Set<String>()
-        func edge(_ a:Int,_ b:Int)->String{"\(min(a,b))-\(max(a,b))"}
-        while let cell=stack.last {
-            let x=cell%columns,y=cell/columns
-            let neighbours=[(x-1,y),(x+1,y),(x,y-1),(x,y+1)]
-                .filter{$0.0>=0 && $0.0<columns && $0.1>=0 && $0.1<rows}
-                .map{mazeCell($0.0,$0.1)}.filter{!visited.contains($0)}
-            if let next=neighbours.randomElement(){visited.insert(next);edges.insert(edge(cell,next));stack.append(next)}
-            else {stack.removeLast()}
-        }
-        // Breadth-first route lets bots navigate without knowing any hidden result.
-        var queue=[0],parent=[0:0],index=0
-        while index<queue.count {
-            let cell=queue[index];index+=1
-            let x=cell%columns,y=cell/columns
-            for (nx,ny) in [(x-1,y),(x+1,y),(x,y-1),(x,y+1)] where nx>=0 && nx<columns && ny>=0 && ny<rows {
-                let next=mazeCell(nx,ny)
-                if edges.contains(edge(cell,next)) && parent[next]==nil {parent[next]=cell;queue.append(next)}
-            }
-        }
-        var cursor=columns*rows-1;mazeRoute=[cursor]
-        while cursor != 0,let previous=parent[cursor]{cursor=previous;mazeRoute.insert(cursor,at:0)}
+        let layout=MazeLayout(columns:columns,rows:rows)
+        let edges=layout.passages;mazeRoute=layout.route
         for y in 0..<rows {for x in 0..<columns {
             let cell=mazeCell(x,y),p=mazePoint(cell)
             for (nx,ny) in [(x+1,y),(x,y+1)] where nx<columns && ny<rows {
                 let next=mazeCell(nx,ny)
-                if !edges.contains(edge(cell,next)) {
+                if !edges.contains(MazeLayout.edge(cell,next)) {
                     let q=mazePoint(next),wall=SKShapeNode(rectOf:CGSize(width:nx==x ? 35:5,height:nx==x ? 5:34),cornerRadius:2)
                     wall.fillColor = .systemIndigo;wall.strokeColor = .cyan.withAlphaComponent(0.5)
                     wall.position=CGPoint(x:(p.x+q.x)/2,y:(p.y+q.y)/2);wall.name="mazeWall";wall.zPosition=2;addChild(wall);objects.append(wall)
@@ -221,6 +199,11 @@ final class PlayScene: ArenaScene {
         }
         if game==11 {spawnItem(at:fighters[id].node.position,kind:"🎣",value:3);fighters[id].cooldown = 1;return}
         if game==7 {return}
+        if game==8 {
+            fighters[id].cooldown=0.55
+            fighters[id].node.run(.sequence([.scale(to:1.5,duration:0.16),.scale(to:1,duration:0.3)]))
+            return
+        }
         if [0,4,10,14,18,21,29].contains(game) {
             let vector = fighters[id].input.dx == 0 && fighters[id].input.dy == 0 ? unit(from:fighters[id].node.position,to:fighters[(id+1)%participants].node.position):fighters[id].input
             let projectile = SKShapeNode(circleOfRadius:game==14 ? 4:6);projectile.fillColor = SKColor.players[id];projectile.strokeColor = .white;projectile.position = fighters[id].node.position;projectile.name = "shot\(id)";projectile.userData = NSMutableDictionary(dictionary:["vx":vector.dx*CGFloat(game==14 ? 225:300),"vy":vector.dy*CGFloat(game==14 ? 225:300)]);addChild(projectile);objects.append(projectile);fighters[id].cooldown = game==14 ? 0.65:0.42
@@ -347,6 +330,15 @@ final class PlayScene: ArenaScene {
             if holder==id,let nearest=others.min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target=fighters[nearest].node.position}
             else if holder != id, fighters[holder].alive {let p=fighters[id].node.position,h=fighters[holder].node.position;target=CGPoint(x:p.x+(p.x-h.x),y:p.y+(p.y-h.y))}
         }
+        if game==8 {
+            let p=fighters[id].node.position
+            let proximity=abs(p.x*cos(laserAngle)+p.y*sin(laserAngle)-laserOffset)
+            if proximity<40 {
+                target=CGPoint(x:p.x+cos(laserAngle)*(p.x*cos(laserAngle)+p.y*sin(laserAngle)>laserOffset ? 80:-80),
+                               y:p.y+sin(laserAngle)*(p.x*cos(laserAngle)+p.y*sin(laserAngle)>laserOffset ? 80:-80))
+                if elapsed-laserStart>1 && proximity<25 {fire(id)}
+            }
+        }
         if (game==23 || game==31) && elapsed>signal+Double([0.8,0.4,0.12][difficulty]) {fire(id)}
         if game==24 && elapsed>signal+0.3 {fire(id)}
         if game==28 && Double.random(in:0...1)<0.12 {fire(id)}
@@ -463,7 +455,29 @@ final class PlayScene: ArenaScene {
         spark.run(.repeatForever(.sequence([.scale(to:0.4,duration:0.12),.scale(to:1.3,duration:0.12)])))
         fighters[holder].node.addChild(stick);potatoNode=stick
     }
-    private func lasers(_ dt:Double){let x = CGFloat(sin(elapsed*1.7))*245;for i in fighters.indices where fighters[i].alive && abs(fighters[i].node.position.x-x)<12 {damage(i,1)};childNode(withName:"laser")?.removeFromParent();let beam = SKShapeNode(rectOf:CGSize(width:6,height:240));beam.fillColor = .systemRed;beam.strokeColor = .clear;beam.position = CGPoint(x:x,y:0);beam.name = "laser";addChild(beam)}
+    private func lasers(_ dt:Double){
+        let period=max(1.7,3.1-elapsed/60)
+        if elapsed-laserStart>=period {
+            laserStart=elapsed
+            laserAngle=[CGFloat.zero,.pi/2,.pi/4,-.pi/4].randomElement()!
+            laserOffset=CGFloat.random(in:-75...75)
+        }
+        let age=elapsed-laserStart,active=age>=1 && age<1.58
+        childNode(withName:"laser")?.removeFromParent()
+        let beam=SKShapeNode(rectOf:CGSize(width:active ? 370:390,height:active ? 9:3),cornerRadius:2)
+        beam.fillColor=active ? .systemRed:.red.withAlphaComponent(0.25)
+        beam.strokeColor=active ? .yellow:.clear;beam.lineWidth=active ? 2:0
+        beam.position=CGPoint(x:cos(laserAngle)*laserOffset,y:sin(laserAngle)*laserOffset)
+        beam.zRotation=laserAngle+.pi/2;beam.name="laser";beam.zPosition=3;addChild(beam)
+        if active {
+            for i in fighters.indices where fighters[i].alive && fighters[i].cooldown<=0 {
+                let p=fighters[i].node.position
+                let normal=abs(p.x*cos(laserAngle)+p.y*sin(laserAngle)-laserOffset)
+                let along=abs(-p.x*sin(laserAngle)+p.y*cos(laserAngle))
+                if normal<14 && along<185 {damage(i,1)}
+            }
+        }
+    }
     private func fishing(_ dt:Double){if spawn>1 {spawn = 0;spawnItem(kind:["🐟","🐠","🐡"].randomElement()!,value:Int.random(in:1...3))};for item in objects where item.name?.hasPrefix("item")==true {item.position.x+=CGFloat(sin(elapsed))*CGFloat(dt)*30};pickups()}
     private func maze(_ dt:Double){
         let goal=mazePoint(mazeColumns*mazeRows-1)

@@ -43,7 +43,7 @@ class ArenaScene: SKScene {
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.0 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.1 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
@@ -119,7 +119,7 @@ final class StatisticsScene: ArenaScene {
         label("СТАТИСТИКА",at:CGPoint(x:0,y:158),size:29,color:.systemYellow)
         button("←",at:CGPoint(x:-370,y:155),width:48) { [weak self] in self?.controller?.openMenu() }
         let time=Int(store.totalTime)
-        label("Время: \(time/3600) ч \((time%3600)/60) мин \(time%60) сек",at:CGPoint(x:0,y:111),size:21)
+        label("Время: \(time/86400) д \((time%86400)/3600) ч \((time%3600)/60) мин \(time%60) сек",at:CGPoint(x:0,y:111),size:21)
         label("Матчи: \(store.matches)   •   Турниры: \(store.tournaments)",at:CGPoint(x:0,y:88),size:13)
         for i in 0..<4 { label("\(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][i]): \(store.wins(i)) побед",at:CGPoint(x:-230+CGFloat(i%2)*460,y:65-CGFloat(i/2)*30),size:16,color:SKColor.players[i]) }
         let ranked = MiniGame.all.indices.sorted { store.gameTime($0)>store.gameTime($1) }
@@ -252,34 +252,59 @@ final class TournamentResultScene: ArenaScene {
     }
     required init?(coder:NSCoder){fatalError()}
     override func didMove(to view:SKView){
-        background()
+        backgroundColor=SKColor(red:0.24,green:0.06,blue:0.57,alpha:1)
+        for i in 0..<24 {
+            let ray=SKShapeNode(rectOf:CGSize(width:13,height:510))
+            ray.fillColor = .white.withAlphaComponent(0.035);ray.strokeColor = .clear
+            ray.zRotation=CGFloat(i)*(.pi/12);ray.zPosition = -3;addChild(ray)
+        }
         let complete = tournament.round >= tournament.games.count
-        label(complete ? "🏆 ИТОГ ТУРНИРА" : "ИТОГ ИГРЫ \(tournament.round)/\(tournament.games.count)",at:CGPoint(x:0,y:155),size:28,color:.systemYellow)
+        label(complete ? "ПОБЕДИТЕЛЬ ТУРНИРА" : "РАУНД \(tournament.round)/\(tournament.games.count)",at:CGPoint(x:0,y:156),size:25,color:.systemYellow)
         let standings=order.sorted{tournament.scores[$0]==tournament.scores[$1] ? order.firstIndex(of:$0)!<order.firstIndex(of:$1)! : tournament.scores[$0]>tournament.scores[$1]}
+        let cup=SKShapeNode(path:cupPath())
+        cup.fillColor = .systemYellow;cup.strokeColor = .white;cup.lineWidth=4;cup.position=CGPoint(x:0,y:2)
+        cup.zPosition=4;addChild(cup)
+        let star=label("★",at:CGPoint(x:0,y:28),size:38,color:.white);star.zPosition=5
         if complete {
-            let winners = (0..<(tournament.humans+tournament.bots)).filter{tournament.scores[$0]==tournament.scores.max()}
-            label("ПОБЕДИТЕЛЬ: \(winners.map{player($0)}.joined(separator:" И "))",at:CGPoint(x:0,y:112),size:18,color:.systemGreen)
-        } else {label(tournament.lastDraw ? "Ничья в игре" : "Победил в игре: \(player(order[0]))",at:CGPoint(x:0,y:112),size:18)}
-        for (rank,id) in standings.enumerated(){
+            let winner=standings[0]
+            label("ПОБЕДИЛ: \(player(winner))",at:CGPoint(x:0,y:113),size:20,color:.systemYellow)
+        } else {label(tournament.lastDraw ? "НИЧЬЯ" : "ПОБЕДИЛ: \(player(order[0]))",at:CGPoint(x:0,y:113),size:18)}
+        let locations=[CGPoint(x:-293,y:-89),CGPoint(x:293,y:89),CGPoint(x:293,y:-89),CGPoint(x:-293,y:89)]
+        let positions=[CGPoint(x:-293,y:-89),CGPoint(x:293,y:89),CGPoint(x:293,y:-89),CGPoint(x:-293,y:89)]
+        _ = locations
+        for id in 0..<(tournament.humans+tournament.bots) {
             let previous=tournament.scores[id]-tournament.lastAwards[id]
+            let position=positions[id]
+            let panel=SKShapeNode(rectOf:CGSize(width:235,height:121),cornerRadius:19)
+            panel.fillColor=SKColor.players[id].withAlphaComponent(0.75)
+            panel.strokeColor = .white;panel.lineWidth=4;panel.position=position;panel.zPosition=2;addChild(panel)
+            let rotated=id==1 || id==3
+            panel.zRotation=rotated ? .pi:0
             let icon=ArenaArt.avatar(id,mode:4)
-            icon.position=CGPoint(x:-300,y:62-CGFloat(rank)*43);icon.zPosition=4;addChild(icon)
-            if complete && rank==0 {
-                icon.run(.scale(to:1.4,duration:0.6))
-                let crown=label("♛",at:CGPoint(x:-300,y:98),size:30,color:.systemYellow)
-                crown.zPosition=5
+            icon.position=CGPoint(x:position.x+(position.x<0 ? -72:72),y:position.y)
+            icon.zPosition=5;icon.setScale(1.65);addChild(icon)
+            icon.run(.sequence([.scale(to:0,duration:0),.wait(forDuration:0.2+Double(id)*0.2),.scale(to:1.65,duration:0.35)]))
+            if complete && standings[0]==id {
+                icon.run(.repeatForever(.sequence([.scale(to:2.1,duration:0.5),.scale(to:1.65,duration:0.5)])))
+                let crown=label("♛",at:CGPoint(x:icon.position.x,y:position.y+42),size:34,color:.systemYellow)
+                crown.zPosition=6
             }
-            let line=label("\(rank+1). \(player(id))  +\(tournament.lastAwards[id])  =  \(previous) очков",at:CGPoint(x:25,y:62-CGFloat(rank)*43),size:19,color:SKColor.players[id])
-            line.run(.sequence([.wait(forDuration:Double(rank)*0.35),.run{
-                line.text="\(rank+1). \(self.player(id))  +\(self.tournament.lastAwards[id])  =  \(self.tournament.scores[id]) очков"
-            }]))
+            let text=label("\(player(id)) • \(standings.firstIndex(of:id)!+1) место",at:CGPoint(x:position.x,y:position.y+41),size:13)
+            text.zPosition=6;text.zRotation=rotated ? .pi:0
+            let score=label("\(previous)",at:CGPoint(x:position.x,y:position.y-12),size:36,color:.white)
+            score.zPosition=6;score.zRotation=rotated ? .pi:0
+            let gain=label("+\(tournament.lastAwards[id])",at:CGPoint(x:position.x,y:position.y+12),size:23,color:.systemYellow)
+            gain.zPosition=7;gain.zRotation=rotated ? .pi:0;gain.alpha=0
+            gain.run(.sequence([.wait(forDuration:0.8+Double(id)*0.35),.fadeIn(withDuration:0.15),.move(to:score.position,duration:0.4),.run{score.text="\(self.tournament.scores[id])"},.fadeOut(withDuration:0.15)]))
         }
         if !complete {
-            button("СЛЕДУЮЩАЯ ИГРА",at:CGPoint(x:0,y:-145),width:250,color:.systemGreen){[weak self] in
-                guard let self = self else{return}
-                let game = self.tournament.games[self.tournament.round]
+            let next=label("ДАЛЬШЕ: \(MiniGame.all[tournament.games[tournament.round]].title)",at:CGPoint(x:0,y:-149),size:16,color:.white)
+            next.zPosition=7
+            run(.sequence([.wait(forDuration:4.2),.run{[weak self] in
+                guard let self=self,self.scene?.view != nil else{return}
+                let game=self.tournament.games[self.tournament.round]
                 self.controller?.startGame(game,humans:self.tournament.humans,bots:self.tournament.bots,tournament:self.tournament)
-            }
+            }]))
         } else {
             for i in 0..<55 {
                 let bit=SKShapeNode(rectOf:CGSize(width:5,height:9))
@@ -294,6 +319,14 @@ final class TournamentResultScene: ArenaScene {
                 self.button("ГЛАВНОЕ МЕНЮ",at:CGPoint(x:0,y:-145),width:250,color:.systemGreen){[weak self] in self?.controller?.openMenu()}
             }]))
         }
+    }
+    private func cupPath()->CGPath{
+        let path=CGMutablePath()
+        path.move(to:CGPoint(x:-38,y:53));path.addLine(to:CGPoint(x:38,y:53))
+        path.addCurve(to:CGPoint(x:0,y:-28),control1:CGPoint(x:36,y:-5),control2:CGPoint(x:18,y:-26))
+        path.addCurve(to:CGPoint(x:-38,y:53),control1:CGPoint(x:-18,y:-26),control2:CGPoint(x:-36,y:-5))
+        path.closeSubpath();path.addRect(CGRect(x:-6,y:-48,width:12,height:22));path.addRect(CGRect(x:-28,y:-54,width:56,height:8))
+        return path
     }
     private func player(_ id:Int)->String{
         let color = ["Красный","Синий","Зелёный","Жёлтый"][id]

@@ -19,6 +19,9 @@ final class SpecialGameScene: ArenaScene {
     private var cups = Array(0..<6), original = Array(0..<4)
     private var bees = [Int](), beeSpawn = 0
     private var info:SKLabelNode?
+    private var clockLabel:SKLabelNode?
+    private var targetRects:[CGRect] = []
+    private var reactionMoment:[Double] = [Double](repeating:0,count:4)
     private var ended = false
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?){
         self.game=game;self.humans=humans;self.bots=bots;self.tournament=tournament
@@ -31,7 +34,7 @@ final class SpecialGameScene: ArenaScene {
         info=label(MiniGame.all[game].rule,at:CGPoint(x:0,y:127),size:15)
         button("МЕНЮ",at:CGPoint(x:356,y:164),width:90){[weak self] in self?.controller?.openMenu()}
         if game==30 {resetTeeth()}
-        if game==31 {signal=Double.random(in:1.5...4);drawSignal()}
+        if game==31 || game==23 {signal=Double.random(in:2...6);drawSignal()}
         if game==32 {drawTargets()}
         if game==33 {targetSeconds=Double(Int.random(in:500...1000))/100;drawTime()}
         if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
@@ -50,26 +53,49 @@ final class SpecialGameScene: ArenaScene {
     }
     private func resetTeeth(){
         clear("tooth");clear("croc")
+        phase=0
         remaining=Set(0..<12);bad=Int.random(in:0..<12)
-        let face=SKShapeNode(ellipseOf:CGSize(width:330,height:205))
-        face.fillColor = .systemGreen;face.strokeColor = .white;face.lineWidth=4;face.name="croc";addChild(face)
-        let mouth=SKShapeNode(ellipseOf:CGSize(width:300,height:110))
-        mouth.fillColor = .systemRed;mouth.strokeColor = .white;mouth.lineWidth=3
-        mouth.name="crocMouth";mouth.zPosition=1;addChild(mouth)
+        let rings=SKNode();rings.name="crocRings";rings.zPosition = -4;addChild(rings)
+        for radius in stride(from:105,through:390,by:55) {
+            let ring=SKShapeNode(circleOfRadius:CGFloat(radius));ring.strokeColor = .cyan.withAlphaComponent(0.18)
+            ring.lineWidth=20;ring.fillColor = .clear;rings.addChild(ring)
+        }
+        let face=SKShapeNode(ellipseOf:CGSize(width:555,height:290))
+        face.fillColor = SKColor(red:0.22,green:0.7,blue:0.29,alpha:1);face.strokeColor = .white.withAlphaComponent(0.65)
+        face.lineWidth=6;face.name="crocFace";face.position.y=0;face.zPosition=0;addChild(face)
+        let snout=SKShapeNode(ellipseOf:CGSize(width:530,height:100));snout.fillColor = .systemGreen
+        snout.strokeColor = .white.withAlphaComponent(0.5);snout.lineWidth=4;snout.position.y=70
+        snout.name="crocSnout";snout.zPosition=3;addChild(snout)
+        let mouth=SKShapeNode(ellipseOf:CGSize(width:475,height:182))
+        mouth.fillColor = SKColor(red:0.31,green:0.035,blue:0.12,alpha:1)
+        mouth.strokeColor = SKColor(red:0.95,green:0.75,blue:0.44,alpha:1);mouth.lineWidth=12
+        mouth.name="crocMouth";mouth.position.y = -25;mouth.zPosition=1;addChild(mouth)
+        let tongue=SKShapeNode(ellipseOf:CGSize(width:245,height:55));tongue.fillColor = .systemPink
+        tongue.strokeColor = .clear;tongue.position.y = -85;tongue.zPosition=2;tongue.name="crocTongue";addChild(tongue)
+        for x in [-105.0,105.0] {
+            let eye=SKShapeNode(circleOfRadius:35);eye.fillColor = .white;eye.strokeColor = .darkGray;eye.lineWidth=3
+            eye.position=CGPoint(x:x,y:115);eye.name="crocEye";eye.zPosition=5;addChild(eye)
+            let pupil=SKShapeNode(circleOfRadius:13);pupil.fillColor = .black;pupil.strokeColor = .clear
+            pupil.position=CGPoint(x:x+6,y:109);pupil.name="crocPupil";pupil.zPosition=6;addChild(pupil)
+            let nostril=SKShapeNode(circleOfRadius:8);nostril.fillColor = .darkGray;nostril.strokeColor = .clear
+            nostril.position=CGPoint(x:x*1.72,y:78);nostril.name="crocNostril";nostril.zPosition=6;addChild(nostril)
+        }
         for i in 0..<12 {
-            let x=CGFloat(i%6)*49-122, y:CGFloat=i<6 ? 42:-42
-            let tooth=SKShapeNode(rectOf:CGSize(width:36,height:36),cornerRadius:8)
-            tooth.fillColor = .white;tooth.strokeColor = .black;tooth.lineWidth=2
+            let x=CGFloat(i%6)*72-180, y:CGFloat=i<6 ? 15:-62
+            let tooth=SKShapeNode(rectOf:CGSize(width:48,height:48),cornerRadius:18)
+            tooth.fillColor = SKColor(white:0.96,alpha:1);tooth.strokeColor = SKColor(white:0.75,alpha:1);tooth.lineWidth=3
             tooth.position=CGPoint(x:x,y:y);tooth.name="tooth\(i)";tooth.zPosition=5;addChild(tooth)
         }
         heading("Ход: \(player(turn)) • зубов: \(remaining.count)")
     }
     private func chooseTooth(_ i:Int){
-        guard remaining.remove(i) != nil else{return}
-        childNode(withName:"tooth\(i)")?.run(.sequence([.scale(to:0,duration:0.18),.removeFromParent()]))
+        guard phase==0,remaining.remove(i) != nil else{return}
+        childNode(withName:"tooth\(i)")?.run(.sequence([.moveBy(x:0,y:i<6 ? 20:-20,duration:0.15),.scale(to:0.14,duration:0.15),.removeFromParent()]))
         if i==bad {
+            phase=1
             let mouth=childNode(withName:"crocMouth")
-            mouth?.run(.sequence([.scaleY(to:0.06,duration:0.13),.scaleY(to:1,duration:0.26)]))
+            mouth?.run(.sequence([.scaleY(to:0.03,duration:0.12),.wait(forDuration:0.32)]))
+            for node in children where node.name?.hasPrefix("croc")==true && node.name != "crocRings" {node.run(.colorize(with:.systemRed,colorBlendFactor:0.75,duration:0.15))}
             alive[turn]=false
             if alive.prefix(count).filter({$0}).count==1 {
                 run(.sequence([.wait(forDuration:0.45),.run{[weak self] in self?.finish()}]))
@@ -88,19 +114,36 @@ final class SpecialGameScene: ArenaScene {
     }
     private func drawTargets(){
         clear("target")
-        for id in 0..<count {
-            let center=zone(id)
-            let box=SKShapeNode(rectOf:CGSize(width:190,height:215),cornerRadius:16)
+        targetRects = (0..<humans).map{targetRect($0)}
+        for id in 0..<humans {
+            let rect=targetRects[id],center=CGPoint(x:rect.midX,y:rect.midY)
+            let box=SKShapeNode(rectOf:rect.size,cornerRadius:16)
             box.fillColor=SKColor.players[id].withAlphaComponent(0.13)
             box.strokeColor=SKColor.players[id];box.position=center;box.name="targetBox\(id)";addChild(box)
-            let x=center.x+CGFloat.random(in:-60...60),y=center.y+CGFloat.random(in:-64...64)
-            let bull=SKShapeNode(circleOfRadius:17);bull.fillColor = .red;bull.strokeColor = .white;bull.lineWidth=5
-            bull.position=CGPoint(x:x,y:y);bull.name="target\(id)";bull.zPosition=5;addChild(bull)
+            spawnTarget(id)
+            let score=symbol("\(player(id)): \(scores[id])",center.x,rect.maxY-21,16,"targetScore\(id)")
+            score.fontColor=SKColor.players[id]
         }
-        heading("30 секунд • попадания: \(scores.prefix(count).map(String.init).joined(separator:" / "))")
+        clockLabel=label("30.0 с",at:CGPoint(x:0,y:103),size:24,color:.systemYellow,name:"targetClock")
+        heading("Нажимай на мишени своего цвета")
+    }
+    private func targetRect(_ id:Int)->CGRect {
+        let full=CGRect(x:-385,y:-145,width:770,height:225)
+        if humans==1{return full}
+        if humans==2{return CGRect(x:id==0 ? -385:5,y:-145,width:380,height:225)}
+        let column=id%2,row=id/2
+        return CGRect(x:column==0 ? -385:5,y:row==0 ? -145:-29,width:380,height:109)
+    }
+    private func spawnTarget(_ id:Int){
+        let area=targetRects[id].insetBy(dx:33,dy:31)
+        let bull=SKShapeNode(circleOfRadius:22);bull.fillColor=SKColor.players[id];bull.strokeColor = .white;bull.lineWidth=5
+        bull.position=CGPoint(x:CGFloat.random(in:area.minX...area.maxX),y:CGFloat.random(in:area.minY...area.maxY))
+        bull.name="target\(id)";bull.zPosition=5;addChild(bull)
+        let center=SKShapeNode(circleOfRadius:7);center.fillColor = .white;center.strokeColor = .clear;bull.addChild(center)
     }
     private func drawTime(){
-        symbol("⏱",0,25,85,"timerIcon")
+        let dial=SKShapeNode(circleOfRadius:37);dial.fillColor = .systemIndigo;dial.strokeColor = .white
+        dial.position=CGPoint(x:0,y:15);addChild(dial)
         heading(String(format:"Запомните время: %.2f с",targetSeconds))
         for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[id]){[weak self] in self?.stopTimer(id)}}
     }
@@ -108,7 +151,7 @@ final class SpecialGameScene: ArenaScene {
         guard !submitted[id] else{return}
         submitted[id]=true;response[id]=elapsed
         if submitted.prefix(count).allSatisfy({$0}) {finish()}
-        else {heading("Таймер скрыт • остановилось \(submitted.prefix(count).filter{$0}.count)/\(count)")}
+        else {heading(String(format:"Задание: %.2f с • остановилось %d/%d",targetSeconds,submitted.prefix(count).filter{$0}.count,count))}
     }
     private func drawChests(){
         clear("chest")
@@ -253,14 +296,22 @@ final class SpecialGameScene: ArenaScene {
             let name=node.name ?? node.parent?.name ?? ""
             if let action=buttons[name] {action();continue}
             if ended {continue}
-            if game==31 {
+            if game==31 || game==23 {
                 let id=actionOwner(point);guard id<humans && !submitted[id] else{continue}
                 submitted[id]=true
                 response[id]=elapsed<signal ? 100:elapsed-signal
                 if submitted.prefix(count).allSatisfy({$0}){finish()}
             } else if game==32 {
-                let id=actionOwner(point)
-                if name=="target\(id)" {scores[id]+=1;drawTargets()}
+                guard let id=(0..<humans).first(where:{targetRects[$0].contains(point)}),name=="target\(id)" else{continue}
+                scores[id]+=1
+                if let old=childNode(withName:"target\(id)") {
+                    let burst=SKShapeNode(circleOfRadius:22);burst.position=old.position;burst.strokeColor=SKColor.players[id]
+                    burst.lineWidth=4;burst.fillColor = .clear;addChild(burst)
+                    burst.run(.sequence([.group([.scale(to:2.1,duration:0.22),.fadeOut(withDuration:0.22)]),.removeFromParent()]))
+                    old.removeFromParent()
+                }
+                childNode(withName:"targetScore\(id)").flatMap{$0 as? SKLabelNode}?.text="\(player(id)): \(scores[id])"
+                spawnTarget(id)
             } else if game==33 {continue}
             else if game==30,let id=Int(name.dropFirst(5)),name.hasPrefix("tooth"),turn<humans {chooseTooth(id)}
             else if game==34,let id=Int(name.dropFirst(5)),name.hasPrefix("chest"),turn<humans {chooseChest(id)}
@@ -275,8 +326,13 @@ final class SpecialGameScene: ArenaScene {
         let dt=min(0.05,now-last);last=now
         if ended{return}
         elapsed+=dt;botTick+=dt;Store.shared.addTime(game,dt)
-        if game==31 && phase==0 && elapsed>=signal {phase=1;drawSignal()}
+        if (game==31 || game==23) && phase==0 && elapsed>=signal {phase=1;drawSignal()}
+        if game==32 {clockLabel?.text=String(format:"%.1f с",max(0,30-elapsed))}
         if game==32 && elapsed>=30 {finish();return}
+        if (game==31 || game==23) && elapsed>signal+3 {
+            for id in 0..<count where !submitted[id] {submitted[id]=true;response[id]=100}
+            finish();return
+        }
         if game==33 && elapsed>targetSeconds+5 {
             for id in 0..<count where !submitted[id] {submitted[id]=true;response[id]=elapsed}
             finish();return
@@ -298,11 +354,11 @@ final class SpecialGameScene: ArenaScene {
             botTick=0
             for id in humans..<count {
                 if game==30 && turn==id,let pick=remaining.randomElement(){chooseTooth(pick)}
-                if game==31 && !submitted[id] && elapsed>=signal+Double([0.65,0.35,0.19][Store.shared.difficulty%3]) {
+                if (game==31 || game==23) && !submitted[id] && elapsed>=signal+Double([0.65,0.35,0.19][Store.shared.difficulty%3]) {
                     submitted[id]=true;response[id]=elapsed-signal
                     if submitted.prefix(count).allSatisfy({$0}) {finish()}
                 }
-                if game==32 {scores[id]+=Int.random(in:0...1)}
+                if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=targetSeconds+Double.random(in:-0.8...0.8) {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
                 if game==35 && turn==id {chooseBridge(Int.random(in:0...1))}
@@ -323,7 +379,7 @@ final class SpecialGameScene: ArenaScene {
         if game==33 {
             for id in 0..<count {scores[id]=max(0,1000-Int(abs(response[id]-targetSeconds)*100))}
         }
-        if game==31 {for id in 0..<count {scores[id]=response[id]>=100 ? -1000:Int(10000/(response[id]+0.01))}}
+        if game==31 || game==23 {for id in 0..<count {scores[id]=response[id]>=100 ? -1000:Int(10000/(response[id]+0.01))}}
         if game==38 {
             for id in 0..<count {scores[id]=answers[id]>=0 && bees[answers[id]]==bees.max() ? 1000-Int(response[id]*10):0}
             heading("Пчёлы: \(bees.map(String.init).joined(separator:" / "))")
@@ -342,9 +398,14 @@ final class SpecialGameScene: ArenaScene {
             shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition=30;addChild(shade)
             let title=label("🏆 \(player(order[0]))",at:CGPoint(x:0,y:100),size:25,color:.systemYellow);title.zPosition=31
             for (rank,id) in order.enumerated(){
-                let line=label("\(rank+1). \(player(id)) • \(scores[id])",at:CGPoint(x:0,y:55-CGFloat(rank)*35),size:17)
+                let detail:String
+                if game==33 {detail=String(format:"%.2f с • ошибка %.2f с",response[id],abs(response[id]-targetSeconds))}
+                else if game==31 || game==23 {detail=response[id]>=100 ? "ФАЛЬСТАРТ / без ответа":String(format:"%.0f мс",response[id]*1000)}
+                else {detail="\(scores[id]) очков"}
+                let line=label("\(rank+1). \(player(id)) • \(detail)",at:CGPoint(x:0,y:55-CGFloat(rank)*35),size:17)
                 line.zPosition=31
             }
+            if game==33 {let target=label(String(format:"Заданное время: %.2f с",targetSeconds),at:CGPoint(x:0,y:79),size:17,color:.systemYellow);target.zPosition=31}
             button("МЕНЮ",at:CGPoint(x:0,y:-110),width:170){[weak self] in self?.controller?.openMenu()}
             children.last?.zPosition=31
         }

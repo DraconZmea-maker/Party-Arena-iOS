@@ -29,12 +29,12 @@ jobs:
           test -f dist/Payload/PartyArena.app/Info.plist
           file dist/Payload/PartyArena.app/PartyArena | grep arm64
           cd dist
-          zip -qr PartyArena-2.0.ipa Payload
-          zip -q PartyArena-2.0-IPA.zip PartyArena-2.0.ipa
-          unzip -t PartyArena-2.0.ipa
+          zip -qr Party-Arena-2.1.ipa Payload
+          zip -q Party-Arena-2.1.zip Party-Arena-2.1.ipa
+          unzip -t Party-Arena-2.1.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: PartyArena-2.0-IPA
-          path: dist/PartyArena-2.0-IPA.zip
+          name: Party-Arena-2.1
+          path: dist/Party-Arena-2.1.zip
           if-no-files-found: error
 

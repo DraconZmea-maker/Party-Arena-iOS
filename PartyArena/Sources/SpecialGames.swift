@@ -17,7 +17,7 @@ final class SpecialGameScene: ArenaScene {
     private var loot:[Int] = []
     private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:]
     private var cups = Array(0..<6), original = Array(0..<4)
-    private var bees = [Int](), beeSpawn = 0
+    private var bees = [Int](), beeFlight = [Int](), beeSpawn = 0, beeTick = 0.0
     private var info:SKLabelNode?
     private var clockLabel:SKLabelNode?
     private var targetRects:[CGRect] = []
@@ -34,7 +34,14 @@ final class SpecialGameScene: ArenaScene {
         info=label(MiniGame.all[game].rule,at:CGPoint(x:0,y:127),size:15)
         button("МЕНЮ",at:CGPoint(x:356,y:164),width:90){[weak self] in self?.controller?.openMenu()}
         if game==30 {resetTeeth()}
-        if game==31 || game==23 {signal=Double.random(in:2...6);drawSignal()}
+        if game==31 || game==23 {
+            signal=Double.random(in:2...6)
+            for id in humans..<count {
+                let ranges:[ClosedRange<Double>] = [0.36...0.68,0.23...0.4,0.15...0.26]
+                reactionMoment[id]=Double.random(in:ranges[Store.shared.difficulty%3])
+            }
+            drawSignal()
+        }
         if game==32 {drawTargets()}
         if game==33 {targetSeconds=Double(Int.random(in:500...1000))/100;drawTime()}
         if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
@@ -243,13 +250,22 @@ final class SpecialGameScene: ArenaScene {
     }
     private func shuffleCups(){
         guard game==37 && phase==1 else{return}
-        for _ in 0..<(5+round*3) {
-            let a=Int.random(in:0..<6),b=Int.random(in:0..<6)
-            cups.swapAt(a,b)
+        animateCupSwap(5+round*3)
+    }
+    private func animateCupSwap(_ remainingSwaps:Int){
+        guard phase==1 else{return}
+        if remainingSwaps==0 {
+            phase=2;submitted=Array(repeating:false,count:4);drawCups();return
         }
-        drawCups()
-        run(.sequence([.wait(forDuration:Double(3+round)),.run{[weak self] in
-            self?.phase=2;self?.submitted=Array(repeating:false,count:4);self?.drawCups()
+        let a=Int.random(in:0..<6)
+        let candidate=Int.random(in:0..<5),b=candidate>=a ? candidate+1:candidate
+        let first=childNode(withName:"cup\(a)"),second=childNode(withName:"cup\(b)")
+        let p=CGPoint(x:CGFloat(a)*83-208,y:0),q=CGPoint(x:CGFloat(b)*83-208,y:0)
+        let duration=max(0.19,0.48-Double(round)*0.055)
+        first?.run(.move(to:q,duration:duration));second?.run(.move(to:p,duration:duration))
+        run(.sequence([.wait(forDuration:duration),.run{[weak self] in
+            guard let self=self else{return}
+            self.cups.swapAt(a,b);self.drawCups();self.animateCupSwap(remainingSwaps-1)
         }]))
     }
     private func chooseCup(_ pos:Int){
@@ -270,9 +286,10 @@ final class SpecialGameScene: ArenaScene {
         while Set(bees).filter({$0==bees.max()}).count>1 || bees.filter({$0==bees.max()}).count>1 {
             bees=(0..<4).map{_ in Int.random(in:1...20)}
         }
+        beeFlight=bees.enumerated().flatMap{Array(repeating:$0.offset,count:$0.element)}.shuffled()
         for i in 0..<4 {symbol("⌂",CGFloat(i)*144-216,0,70,"hive\(i)")}
         heading("Считай пчёл, залетающих в ульи")
-        phase=0;beeSpawn=0
+        phase=0;beeSpawn=0;beeTick=0
     }
     private func beeAnswer(_ id:Int){
         guard !submitted[turn] else{return}
@@ -331,6 +348,12 @@ final class SpecialGameScene: ArenaScene {
         if ended{return}
         elapsed+=dt;botTick+=dt;Store.shared.addTime(game,dt)
         if (game==31 || game==23) && phase==0 && elapsed>=signal {phase=1;drawSignal()}
+        if game==31 || game==23 {
+            for id in humans..<count where !submitted[id] && elapsed>=signal+reactionMoment[id] {
+                submitted[id]=true;response[id]=elapsed-signal
+            }
+            if submitted.prefix(count).allSatisfy({$0}) {finish();return}
+        }
         if game==32 {clockLabel?.text=String(format:"%.1f с",max(0,30-elapsed))}
         if game==32 && elapsed>=30 {finish();return}
         if (game==31 || game==23) && elapsed>signal+3 {
@@ -342,26 +365,21 @@ final class SpecialGameScene: ArenaScene {
             finish();return
         }
         if game==38 {
-            let total=bees.reduce(0,+)
-            if phase==0 && beeSpawn<total && botTick>0.12 {
-                botTick=0;var left=beeSpawn,hive=0
-                for i in 0..<4 {if left<bees[i] {hive=i;break};left-=bees[i]}
+            beeTick+=dt
+            if phase==0 && beeSpawn<beeFlight.count && beeTick>Double.random(in:0.07...0.16) {
+                beeTick=0;let hive=beeFlight[beeSpawn]
                 let bee=symbol("•",CGFloat.random(in:-320...320),-125,18,"bee")
                 bee.fontColor = .systemYellow
-                bee.run(.sequence([.move(to:CGPoint(x:CGFloat(hive)*144-216,y:0),duration:0.5),.removeFromParent()]))
+                bee.run(.sequence([.move(to:CGPoint(x:CGFloat(hive)*144-216,y:0),duration:Double.random(in:0.35...0.85)),.removeFromParent()]))
                 beeSpawn+=1
             }
-            if phase==0 && beeSpawn==total {phase=1;signal=elapsed+7;heading("7 секунд • выбери улей с наибольшим числом пчёл")}
+            if phase==0 && beeSpawn==beeFlight.count {phase=1;signal=elapsed+7;heading("7 секунд • выбери улей с наибольшим числом пчёл")}
             if phase==1 && elapsed>=signal {finish();return}
         }
         if bots>0 && botTick>0.55 {
             botTick=0
             for id in humans..<count {
                 if game==30 && turn==id,let pick=remaining.randomElement(){chooseTooth(pick)}
-                if (game==31 || game==23) && !submitted[id] && elapsed>=signal+Double([0.65,0.35,0.19][Store.shared.difficulty%3]) {
-                    submitted[id]=true;response[id]=elapsed-signal
-                    if submitted.prefix(count).allSatisfy({$0}) {finish()}
-                }
                 if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=targetSeconds+Double.random(in:-0.8...0.8) {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}

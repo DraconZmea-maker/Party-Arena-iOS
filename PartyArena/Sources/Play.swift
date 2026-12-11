@@ -468,7 +468,7 @@ final class PlayScene: ArenaScene {
         beam.fillColor=active ? .systemRed:.red.withAlphaComponent(0.25)
         beam.strokeColor=active ? .yellow:.clear;beam.lineWidth=active ? 2:0
         beam.position=CGPoint(x:cos(laserAngle)*laserOffset,y:sin(laserAngle)*laserOffset)
-        beam.zRotation=laserAngle+.pi/2;beam.name="laser";beam.zPosition=3;addChild(beam)
+        beam.zRotation=laserAngle + .pi / 2;beam.name="laser";beam.zPosition=3;addChild(beam)
         if active {
             for i in fighters.indices where fighters[i].alive && fighters[i].cooldown<=0 {
                 let p=fighters[i].node.position

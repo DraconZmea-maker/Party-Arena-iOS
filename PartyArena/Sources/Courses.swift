@@ -10,6 +10,7 @@ final class CourseScene: ArenaScene {
     private var hud:SKLabelNode?
     private var racePoints:[CGPoint]=[]
     private var done=false
+    private var activeSticks:[ObjectIdentifier:Int]=[:]
     private var count:Int {humans+bots}
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?,track:Int=0){
         self.game=game;self.humans=humans;self.bots=bots;self.tournament=tournament;self.track=track
@@ -98,6 +99,7 @@ final class CourseScene: ArenaScene {
             if let action=buttons[name]{action();continue}
             let near=(0..<humans).min{distance(corner($0),p)<distance(corner($1),p)} ?? 0
             if distance(corner(near),p)<CGFloat(70*Store.shared.joystickScale) {
+                activeSticks[ObjectIdentifier(touch)]=near
                 updateStick(near,p)
             } else {
                 let id=humans==1 ? 0:humans==2 ? (p.x<0 ? 0:1):
@@ -109,20 +111,17 @@ final class CourseScene: ArenaScene {
     }
     override func touchesMoved(_ touches:Set<UITouch>,with event:UIEvent?){
         for touch in touches {
-            let p=touch.location(in:self)
-            if let id=(0..<humans).min(by:{distance(corner($0),p)<distance(corner($1),p)}),
-               distance(corner(id),p)<120 {updateStick(id,p)}
+            if let id=activeSticks[ObjectIdentifier(touch)] {updateStick(id,touch.location(in:self))}
         }
     }
     override func touchesEnded(_ touches:Set<UITouch>,with event:UIEvent?){
         for touch in touches {
-            let p=touch.location(in:self)
-            if let id=(0..<humans).min(by:{distance(corner($0),p)<distance(corner($1),p)}),
-               distance(corner(id),p)<120 {steering[id] = .zero}
+            if let id=activeSticks.removeValue(forKey:ObjectIdentifier(touch)) {steering[id] = .zero}
         }
     }
+    override func touchesCancelled(_ touches:Set<UITouch>,with event:UIEvent?){touchesEnded(touches,with:event)}
     private func updateStick(_ id:Int,_ p:CGPoint){
-        let c=corner(id),dx=p.x-c.x,dy=p.y-c.y,mag=max(44,hypot(dx,dy))
+        let c=corner(id),dx=p.x-c.x,dy=p.y-c.y,mag=max(44*CGFloat(Store.shared.joystickScale),hypot(dx,dy))
         steering[id]=CGVector(dx:dx/mag,dy:dy/mag)
     }
     override func update(_ now:TimeInterval){

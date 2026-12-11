@@ -153,14 +153,13 @@ final class RulesScene: ArenaScene {
         }
         if let id=selected {
             let game=MiniGame.all[id]
+            let guide=MiniGame.guide(id)
             label(game.title,at:CGPoint(x:0,y:91),size:27,color:.systemTeal)
-            label(game.rule,at:CGPoint(x:0,y:36),size:17)
-            let controls = id>=30 ? "Управление: касайся игровых предметов или своей зоны" :
-                (id==23 || id==24 ? "Управление: касайся своей зоны" :
-                "Управление: джойстик — движение, свободная зона — действие")
-            label(controls,at:CGPoint(x:0,y:-17),size:14)
-            label("Победа: первое место по выполнению цели игры",at:CGPoint(x:0,y:-51),size:14)
-            label("Турнир: 2/0, 3/2/0 или 3/2/1/0 по числу участников",at:CGPoint(x:0,y:-84),size:14)
+            label("Цель: \(game.rule)",at:CGPoint(x:0,y:48),size:15)
+            label("Управление: \(guide.control)",at:CGPoint(x:0,y:10),size:14)
+            label("Победа: \(guide.win)",at:CGPoint(x:0,y:-28),size:14)
+            label("Поражение: \(guide.loss)",at:CGPoint(x:0,y:-66),size:14)
+            label("Турнирные баллы: 2/0, 3/2/0 или 3/2/1/0",at:CGPoint(x:0,y:-104),size:13)
         } else {
             for i in 0..<10 where page*10+i<MiniGame.all.count {
                 let id=page*10+i

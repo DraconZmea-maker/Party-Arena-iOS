@@ -185,7 +185,30 @@ final class PlayScene: ArenaScene {
             shine.position=CGPoint(x:-4,y:5);coin.addChild(shine)
             coin.run(.repeatForever(.sequence([.scaleX(to:0.22,duration:0.42),.scaleX(to:1,duration:0.42)])))
             node=coin
-        } else {let icon=SKLabelNode(fontNamed:"AppleColorEmoji");icon.text=kind;icon.fontSize=24;icon.verticalAlignmentMode = .center;node=icon}
+        } else {
+            let object:SKShapeNode
+            switch kind {
+            case "fish":
+                object=SKShapeNode(ellipseOf:CGSize(width:30,height:14));object.fillColor = .systemCyan
+                let fin=SKShapeNode(rectOf:CGSize(width:9,height:12));fin.fillColor = .systemTeal
+                fin.strokeColor = .white;fin.position.x = -17;fin.zRotation = .pi/4;object.addChild(fin)
+            case "apple":
+                object=SKShapeNode(circleOfRadius:11);object.fillColor = .systemRed
+                let leaf=SKShapeNode(ellipseOf:CGSize(width:10,height:5));leaf.fillColor = .systemGreen
+                leaf.position=CGPoint(x:4,y:13);object.addChild(leaf)
+            case "chicken":
+                object=SKShapeNode(ellipseOf:CGSize(width:24,height:19));object.fillColor = .white
+                let beak=SKShapeNode(circleOfRadius:4);beak.fillColor = .orange;beak.position.x=13;object.addChild(beak)
+            case "meteor":
+                object=SKShapeNode(circleOfRadius:13);object.fillColor = .brown
+                let ember=SKShapeNode(circleOfRadius:6);ember.fillColor = .orange;ember.position=CGPoint(x:-7,y:6);object.addChild(ember)
+            case "barrier":
+                object=SKShapeNode(rectOf:CGSize(width:24,height:24),cornerRadius:3);object.fillColor = .systemOrange
+            default:
+                object=SKShapeNode(ellipseOf:CGSize(width:24,height:18));object.fillColor = .gray
+            }
+            object.strokeColor = .white;object.lineWidth=2;node=object
+        }
         node.position = point ?? CGPoint(x:CGFloat.random(in:-240...240),y:CGFloat.random(in:-99...99));node.name = "item\(value)";node.zPosition = 1;addChild(node);objects.append(node)
     }
     private func fire(_ id:Int){
@@ -197,7 +220,7 @@ final class PlayScene: ArenaScene {
             if let ball = ball, distance(ball.position,fighters[id].node.position)<55 {let dir = unit(from:fighters[id].node.position,to:ball.position);ballVelocity = CGVector(dx:dir.dx*250,dy:dir.dy*250); fighters[id].cooldown = 0.3 }
             return
         }
-        if game==11 {spawnItem(at:fighters[id].node.position,kind:"🎣",value:3);fighters[id].cooldown = 1;return}
+        if game==11 {spawnItem(at:fighters[id].node.position,kind:"fish",value:3);fighters[id].cooldown = 1;return}
         if game==7 {return}
         if game==8 {
             fighters[id].cooldown=0.55
@@ -322,7 +345,6 @@ final class PlayScene: ArenaScene {
         else if [2,15,19,28].contains(game) {target = CGPoint(x:250,y:fighters[id].node.position.y)}
         else if [3,6,8,16,26,29].contains(game) {target = CGPoint(x:CGFloat.random(in:-70...70),y:CGFloat.random(in:-70...70))}
         else if let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
-        fighters[id].input = unit(from:fighters[id].node.position,to:target)
         if [0,4,10,14,18,21,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}
         if game==7 {
@@ -339,6 +361,7 @@ final class PlayScene: ArenaScene {
                 if elapsed-laserStart>1 && proximity<25 {fire(id)}
             }
         }
+        fighters[id].input = unit(from:fighters[id].node.position,to:target)
         if (game==23 || game==31) && elapsed>signal+Double([0.8,0.4,0.12][difficulty]) {fire(id)}
         if game==24 && elapsed>signal+0.3 {fire(id)}
         if game==28 && Double.random(in:0...1)<0.12 {fire(id)}
@@ -360,7 +383,7 @@ final class PlayScene: ArenaScene {
         case 22: territory(dt)
         case 23,31: phase = elapsed>=signal ? 0:1
         case 24: break
-        case 25: collect(dt,kind:"🐔",interval:0.7)
+        case 25: collect(dt,kind:"chicken",interval:0.7)
         case 26: meteors(dt)
         case 27: chase(dt)
         case 29: hazard = max(35,hazard-dt*1.3);updateShots(dt)
@@ -398,10 +421,10 @@ final class PlayScene: ArenaScene {
             let p = fighters[i].node.position
             if p.x>235 && fighters[i].target.x<0 {fighters[i].score+=1;fighters[i].target.x = 1;fighters[i].node.position.x = -235}
             else if p.x < -210 {fighters[i].target.x = -1}
-            if game==28 && spawn>1.8 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-50...240),y:CGFloat.random(in:-98...98)),kind:"🚧",value:0)}
+            if game==28 && spawn>1.8 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-50...240),y:CGFloat.random(in:-98...98)),kind:"barrier",value:0)}
             for obstacle in objects where obstacle.name=="item0" && distance(obstacle.position,p)<27 {fighters[i].velocity.dx *= -0.55;fighters[i].score = max(0,fighters[i].score-1)}
         }
-        if game==19 && spawn>2.4 {spawn = 0;spawnItem(kind:"🪨",value:0)}
+        if game==19 && spawn>2.4 {spawn = 0;spawnItem(kind:"rock",value:0)}
     }
     private func pushArena(_ dt:Double){
         for i in fighters.indices where fighters[i].alive {
@@ -422,7 +445,7 @@ final class PlayScene: ArenaScene {
         }
     }
     private func snakes(_ dt:Double){
-        if spawn>1.6 {spawn = 0;spawnItem(kind:"🍎")}
+        if spawn>1.6 {spawn = 0;spawnItem(kind:"apple")}
         for i in fighters.indices where fighters[i].alive {
             fighters[i].trail.append(fighters[i].node.position)
             if fighters[i].trail.count>max(10,10+fighters[i].score*4) {fighters[i].trail.removeFirst()}
@@ -478,7 +501,7 @@ final class PlayScene: ArenaScene {
             }
         }
     }
-    private func fishing(_ dt:Double){if spawn>1 {spawn = 0;spawnItem(kind:["🐟","🐠","🐡"].randomElement()!,value:Int.random(in:1...3))};for item in objects where item.name?.hasPrefix("item")==true {item.position.x+=CGFloat(sin(elapsed))*CGFloat(dt)*30};pickups()}
+    private func fishing(_ dt:Double){if spawn>1 {spawn = 0;spawnItem(kind:"fish",value:Int.random(in:1...3))};for item in objects where item.name?.hasPrefix("item")==true {item.position.x+=CGFloat(sin(elapsed))*CGFloat(dt)*30};pickups()}
     private func maze(_ dt:Double){
         let goal=mazePoint(mazeColumns*mazeRows-1)
         for i in fighters.indices where fighters[i].alive {
@@ -499,7 +522,7 @@ final class PlayScene: ArenaScene {
     private func parkour(_ dt:Double){for i in fighters.indices where fighters[i].alive {if fighters[i].node.position.x>235 {fighters[i].score+=3;fighters[i].node.position.x = -235};if abs(fighters[i].node.position.x.truncatingRemainder(dividingBy:95))<8 && abs(fighters[i].node.position.y)<25 {fighters[i].velocity.dx *= -0.5}}}
     private func fallingTiles(_ dt:Double){for i in fighters.indices where fighters[i].alive {let p = fighters[i].node.position;let x = Int((p.x+275)/46),y = Int((p.y+115)/46);let key = x*5+y;tiles[key,default:0]+=1;if tiles[key,default:0]>55 {childNode(withName:"tile\(key)")?.removeFromParent();damage(i,1)}}}
     private func territory(_ dt:Double){for i in fighters.indices where fighters[i].alive {let p = fighters[i].node.position;let key = Int((p.x+270)/45)*10+Int((p.y+125)/42);if tiles[key] != i {tiles[key] = i;fighters[i].score+=1;let paint = SKShapeNode(rectOf:CGSize(width:42,height:39));paint.fillColor = SKColor.players[i].withAlphaComponent(0.4);paint.strokeColor = .clear;paint.position = CGPoint(x:CGFloat(key/10)*45-248,y:CGFloat(key%10)*42-104);paint.zPosition = -1;addChild(paint)}}}
-    private func meteors(_ dt:Double){if spawn>0.55 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-250...250),y:116),kind:"☄️",value:0)};for item in objects where item.name=="item0" {item.position.y-=CGFloat(dt*155);if item.position.y < -115 {item.removeFromParent()};for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<23 {damage(i,1);item.removeFromParent()}};objects.removeAll{$0.parent == nil}}
+    private func meteors(_ dt:Double){if spawn>0.55 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-250...250),y:116),kind:"meteor",value:0)};for item in objects where item.name=="item0" {item.position.y-=CGFloat(dt*155);if item.position.y < -115 {item.removeFromParent()};for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<23 {damage(i,1);item.removeFromParent()}};objects.removeAll{$0.parent == nil}}
     private func chase(_ dt:Double){if participants<2{return};for i in 1..<participants where fighters[i].alive && distance(fighters[0].node.position,fighters[i].node.position)<32 {fighters[0].score+=1;fighters[i].score-=1;fighters[i].node.position = CGPoint(x:CGFloat.random(in:-190...190),y:CGFloat.random(in:-75...75))};if elapsed.truncatingRemainder(dividingBy:8)<dt {fighters[0].score-=1}}
     private func eliminate(_ id:Int){guard fighters[id].alive else{return};fighters[id].alive=false;fighters[id].health=0;fighters[id].velocity = .zero;placements.insert(id,at:0);fighters[id].node.run(.fadeAlpha(to:0.25,duration:0.25))}
     private func damage(_ id:Int,_ amount:Int){guard fighters[id].alive && fighters[id].cooldown <= 0 else{return};fighters[id].health-=amount;fighters[id].cooldown = 0.7;fighters[id].node.run(.sequence([.fadeAlpha(to:0.3,duration:0.1),.fadeAlpha(to:1,duration:0.1)]));if fighters[id].health<=0 {eliminate(id);for j in fighters.indices where j != id && fighters[j].alive {fighters[j].score+=1}}}

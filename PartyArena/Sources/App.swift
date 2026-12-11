@@ -32,6 +32,13 @@ final class GameController: UIViewController {
         viewSK.presentScene(scene, transition: .fade(withDuration: 0.25))
     }
     func openMenu() { show(MenuScene(size: CGSize(width: 852, height: 393), controller: self)) }
+    func startGame(_ game:Int,humans:Int,bots:Int,tournament:Tournament?=nil,track:Int?=nil){
+        let size=CGSize(width:852,height:393)
+        if game>=30 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
+        else if game==2 || game==15 {
+            show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<5)))
+        } else {show(PlayScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
+    }
 }
 
 struct MiniGame {

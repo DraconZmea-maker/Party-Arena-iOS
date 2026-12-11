@@ -88,7 +88,7 @@ final class LibraryScene: ArenaScene {
         button("◀",at:CGPoint(x:-80,y:-160),width:55) { [weak self] in guard let self = self else{return}; self.page = (self.page+pages-1)%pages; self.draw() }
         button("▶",at:CGPoint(x:80,y:-160),width:55) { [weak self] in guard let self = self else{return}; self.page = (self.page+1)%pages; self.draw() }
     }
-    func start(_ index:Int) { controller?.show(PlayScene(size:size,controller:controller!,game:index,humans:playersCount,bots:bots)) }
+    func start(_ index:Int) { controller?.startGame(index,humans:playersCount,bots:bots) }
 }
 
 final class SettingsScene: ArenaScene {
@@ -216,7 +216,7 @@ final class TournamentSetupScene: ArenaScene {
             let games = self.manual ? self.selected : Array(MiniGame.all.indices.shuffled().prefix(self.count))
             guard games.count==self.count else{return}
             let tournament = Tournament(games:games,humans:self.humans,bots:self.bots)
-            self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:games[0],humans:self.humans,bots:self.bots,tournament:tournament))
+            self.controller?.startGame(games[0],humans:self.humans,bots:self.bots,tournament:tournament)
         }
         if humans+bots<2 {label("Добавь хотя бы одного соперника",at:CGPoint(x:260,y:-158),size:11,color:.systemYellow)}
     }
@@ -278,7 +278,7 @@ final class TournamentResultScene: ArenaScene {
             button("СЛЕДУЮЩАЯ ИГРА",at:CGPoint(x:0,y:-145),width:250,color:.systemGreen){[weak self] in
                 guard let self = self else{return}
                 let game = self.tournament.games[self.tournament.round]
-                self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:game,humans:self.tournament.humans,bots:self.tournament.bots,tournament:self.tournament))
+                self.controller?.startGame(game,humans:self.tournament.humans,bots:self.tournament.bots,tournament:self.tournament)
             }
         } else {
             for i in 0..<55 {

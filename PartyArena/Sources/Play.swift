@@ -42,14 +42,6 @@ final class PlayScene: ArenaScene {
     }
     required init?(coder:NSCoder){fatalError()}
     override func didMove(to view:SKView) {
-        if game==2 || game==15 {
-            controller?.show(CourseScene(size:size,controller:controller!,game:game,humans:humans,bots:bots,tournament:tournament,track:game==2 ? Int.random(in:0..<5):0))
-            return
-        }
-        if game>=30 {
-            controller?.show(SpecialGameScene(size:size,controller:controller!,game:game,humans:humans,bots:bots,tournament:tournament))
-            return
-        }
         background(); drawArena(); setupPlayers(); setupGame()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:166),size:23,color:.systemYellow)
         hud = label("",at:CGPoint(x:0,y:140),size:15)
@@ -227,7 +219,7 @@ final class PlayScene: ArenaScene {
     private func release(_ touches:Set<UITouch>){for touch in touches {if let (id,_) = inputTouches.removeValue(forKey:ObjectIdentifier(touch)){fighters[id].input = .zero;childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)")?.position = .zero}}}
     private func pauseMenu(){guard started && !finished else{return};pausedGame = true;let shade = SKShapeNode(rectOf:CGSize(width:520,height:260),cornerRadius:25);shade.fillColor = .black.withAlphaComponent(0.93);shade.strokeColor = .systemYellow;shade.zPosition = 30;shade.name = "shade";addChild(shade);overlay.append(shade)
         menuButton("ПРОДОЛЖИТЬ",at:CGPoint(x:0,y:60)){[weak self] in self?.closePause()}
-        menuButton("ЗАНОВО",at:CGPoint(x:0,y:0)){[weak self] in guard let self = self else{return};self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:self.game,humans:self.humans,bots:self.bots,tournament:self.tournament))}
+        menuButton("ЗАНОВО",at:CGPoint(x:0,y:0)){[weak self] in guard let self = self else{return};self.controller?.startGame(self.game,humans:self.humans,bots:self.bots,tournament:self.tournament)}
         menuButton("ГЛАВНОЕ МЕНЮ",at:CGPoint(x:0,y:-60)){[weak self] in self?.controller?.openMenu()}
     }
     private func menuButton(_ text:String,at point:CGPoint,action:@escaping()->Void){button(text,at:point,width:205,color:.systemIndigo,action:action);children.last?.zPosition = 31; if let last = children.last{overlay.append(last)}}
@@ -393,8 +385,8 @@ final class PlayScene: ArenaScene {
         let shade = SKShapeNode(rectOf:CGSize(width:620,height:315),cornerRadius:26);shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition = 30;addChild(shade)
         let title = label(draw ? "НИЧЬЯ" : "🏆  ПОБЕДИЛ \(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][order[0]])",at:CGPoint(x:0,y:116),size:25,color:SKColor.players[order[0]]);title.zPosition = 31
         for (rank,id) in order.enumerated(){let line = label("\(rank+1). \(["Красный","Синий","Зелёный","Жёлтый"][id]) — \(fighters[id].score)",at:CGPoint(x:0,y:75-CGFloat(rank)*26),size:16);line.zPosition = 31}
-        menuButton("ИГРАТЬ СНОВА",at:CGPoint(x:-195,y:-117)){[weak self] in guard let self = self else{return};self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:self.game,humans:self.humans,bots:self.bots))}
-        menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let next = (self.game+1)%MiniGame.all.count;self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:next,humans:self.humans,bots:self.bots))}
+        menuButton("ИГРАТЬ СНОВА",at:CGPoint(x:-195,y:-117)){[weak self] in guard let self = self else{return};self.controller?.startGame(self.game,humans:self.humans,bots:self.bots)}
+        menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let next = (self.game+1)%MiniGame.all.count;self.controller?.startGame(next,humans:self.humans,bots:self.bots)}
         menuButton("МЕНЮ",at:CGPoint(x:195,y:-117)){[weak self] in self?.controller?.openMenu()}
     }
     private func distance(_ a:CGPoint,_ b:CGPoint)->CGFloat {hypot(a.x-b.x,a.y-b.y)}

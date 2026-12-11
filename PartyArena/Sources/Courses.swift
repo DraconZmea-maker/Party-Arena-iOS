@@ -28,7 +28,7 @@ final class CourseScene: ArenaScene {
         for id in 0..<count {
             let model=ArenaArt.avatar(id,mode:game)
             model.position=starts[id];model.zPosition=5;addChild(model);cars.append(model)
-            velocity.append(.zero);steering.append(.zero);nextGate.append(0);laps.append(0)
+            velocity.append(.zero);steering.append(.zero);nextGate.append(1);laps.append(0)
             checkpoints.append(-240);jump.append(0);finished.append(false)
         }
         for id in 0..<humans {
@@ -165,7 +165,7 @@ final class CourseScene: ArenaScene {
         cars[id].zRotation=atan2(velocity[id].dy,velocity[id].dx)
         if distance(cars[id].position,goal)<36 {
             nextGate[id]=(nextGate[id]+1)%racePoints.count
-            if nextGate[id]==0 {
+            if nextGate[id]==1 {
                 laps[id]+=1
                 if laps[id]>=3 {finished[id]=true;end(winner:id)}
             }

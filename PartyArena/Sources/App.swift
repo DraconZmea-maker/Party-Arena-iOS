@@ -21,7 +21,12 @@ final class GameController: UIViewController {
         super.viewDidLoad()
         viewSK.isMultipleTouchEnabled = true
         viewSK.ignoresSiblingOrder = true
-        openMenu()
+        let env=ProcessInfo.processInfo.environment
+        if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.all.indices.contains(index) {
+            let people=min(4,max(1,Int(env["ARENA_SMOKE_HUMANS"] ?? "1") ?? 1))
+            let bots=min(4-people,max(0,Int(env["ARENA_SMOKE_BOTS"] ?? "0") ?? 0))
+            startGame(index,humans:people,bots:bots)
+        } else {openMenu()}
         NotificationCenter.default.addObserver(self, selector: #selector(saveTime), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeTime), name: UIApplication.didBecomeActiveNotification, object: nil)
     }

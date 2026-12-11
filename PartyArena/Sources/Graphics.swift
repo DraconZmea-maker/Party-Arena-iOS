@@ -2,6 +2,55 @@ import UIKit
 import SpriteKit
 
 enum ArenaArt {
+    static func cover(_ index:Int,size:CGSize)->SKNode {
+        let root=SKNode(),hue=CGFloat((index*17)%39)/39
+        let base=SKColor(hue:hue,saturation:0.72,brightness:0.48,alpha:1)
+        let card=SKShapeNode(rectOf:size,cornerRadius:14)
+        card.fillColor=base;card.strokeColor = .white;card.lineWidth=3;root.addChild(card)
+        for i in 0..<5 {
+            let ray=SKShapeNode(rectOf:CGSize(width:10,height:size.height*1.7))
+            ray.fillColor = .white.withAlphaComponent(0.07);ray.strokeColor = .clear
+            ray.zRotation=CGFloat(i)*0.65;root.addChild(ray)
+        }
+        let prop:SKShapeNode
+        switch index {
+        case 0,2,19,27,28:
+            prop=SKShapeNode(rectOf:CGSize(width:45,height:24),cornerRadius:7)
+            prop.fillColor=SKColor.players[index%4]
+            for x in [-17.0,17.0] {for y in [-15.0,15.0] {
+                let wheel=SKShapeNode(circleOfRadius:5);wheel.fillColor = .black;wheel.strokeColor = .white
+                wheel.position=CGPoint(x:x,y:y);prop.addChild(wheel)
+            }}
+        case 1,9,17,20,23,31,32:
+            prop=SKShapeNode(circleOfRadius:22);prop.fillColor = .white;prop.strokeColor = .systemYellow;prop.lineWidth=5
+            let spot=SKShapeNode(circleOfRadius:8);spot.fillColor=SKColor.players[index%4];spot.strokeColor = .clear;prop.addChild(spot)
+        case 10,26:
+            let path=CGMutablePath();path.move(to:CGPoint(x:25,y:0));path.addLine(to:CGPoint(x:-18,y:20));path.addLine(to:CGPoint(x:-12,y:0));path.addLine(to:CGPoint(x:-18,y:-20));path.closeSubpath()
+            prop=SKShapeNode(path:path);prop.fillColor = .cyan;prop.strokeColor = .white;prop.lineWidth=2
+        case 13,34,36:
+            prop=SKShapeNode(circleOfRadius:22);prop.fillColor = .systemYellow;prop.strokeColor = .orange;prop.lineWidth=4
+            let shine=SKShapeNode(circleOfRadius:5);shine.position=CGPoint(x:-7,y:8)
+            shine.fillColor = .white;shine.strokeColor = .clear;prop.addChild(shine)
+        case 30:
+            prop=SKShapeNode(ellipseOf:CGSize(width:69,height:40));prop.fillColor = .systemGreen;prop.strokeColor = .white;prop.lineWidth=3
+            let jaw=SKShapeNode(ellipseOf:CGSize(width:52,height:19));jaw.fillColor = .systemRed;jaw.strokeColor = .white
+            jaw.position.y = -7;prop.addChild(jaw)
+            for x in [-13.0,13.0] {
+                let eye=SKShapeNode(circleOfRadius:6);eye.fillColor = .white;eye.strokeColor = .black
+                eye.position=CGPoint(x:x,y:14);prop.addChild(eye)
+            }
+        case 8,14,21,29:
+            prop=SKShapeNode(rectOf:CGSize(width:8,height:65),cornerRadius:3);prop.fillColor = .systemRed
+            prop.strokeColor = .yellow;prop.lineWidth=3;prop.zRotation = .pi/4
+        default:
+            prop=SKShapeNode(circleOfRadius:22);prop.fillColor=SKColor.players[index%4]
+            prop.strokeColor = .white;prop.lineWidth=3
+            let eye=SKShapeNode(circleOfRadius:5);eye.fillColor = .white;eye.strokeColor = .clear
+            eye.position=CGPoint(x:7,y:7);prop.addChild(eye)
+        }
+        prop.position.y=7;root.addChild(prop)
+        return root
+    }
     static func avatar(_ id: Int, mode: Int) -> SKNode {
         let root = SKNode()
         let tint = SKColor.players[id]

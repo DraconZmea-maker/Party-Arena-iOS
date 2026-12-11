@@ -21,7 +21,7 @@ final class CourseScene: ArenaScene {
         if game==2 {drawTrack()} else {drawParkour()}
         label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : "ПАРКУР",at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
         hud=label("",at:CGPoint(x:0,y:132),size:14)
-        button("МЕНЮ",at:CGPoint(x:356,y:162),width:90){[weak self] in self?.controller?.openMenu()}
+        button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         let starts:[CGPoint]=game==2 ?
             [CGPoint(x:-212,y:-79),CGPoint(x:-212,y:-58),CGPoint(x:-212,y:-37),CGPoint(x:-212,y:-16)] :
             [CGPoint(x:-240,y:-70),CGPoint(x:-228,y:-65),CGPoint(x:-216,y:-70),CGPoint(x:-204,y:-65)]
@@ -40,7 +40,7 @@ final class CourseScene: ArenaScene {
         }
     }
     private func corner(_ id:Int)->CGPoint {
-        [CGPoint(x:-358,y:-131),CGPoint(x:358,y:106),CGPoint(x:-358,y:106),CGPoint(x:358,y:-131)][id]
+        [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)][id]
     }
     private func drawTrack(){
         let presets:[[CGPoint]]=[

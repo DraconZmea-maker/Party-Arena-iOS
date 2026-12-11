@@ -26,6 +26,24 @@ jobs:
         run: |
           swiftc PartyArena/Sources/RulesCore.swift Tests/main.swift -o /tmp/arena-rules-check
           /tmp/arena-rules-check
+      - name: Simulator launch smoke test
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next((x["udid"] for group in d.values() for x in group if "iPhone" in x["name"] and x["state"] == "Shutdown"),""))')
+          if [ -z "$SIM_ID" ]; then echo "No iPhone simulator available"; exit 0; fi
+          xcodebuild -project PartyArena.xcodeproj -scheme PartyArena -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO build
+          xcrun simctl boot "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl install "$SIM_ID" sim-build/Build/Products/Release-iphonesimulator/PartyArena.app
+          xcrun simctl launch "$SIM_ID" com.draconzmea.partyarena
+          for game in $(seq 0 38); do
+            SIMCTL_CHILD_ARENA_SMOKE_GAME="$game" SIMCTL_CHILD_ARENA_SMOKE_HUMANS=1 SIMCTL_CHILD_ARENA_SMOKE_BOTS=3 xcrun simctl launch --terminate-running-process "$SIM_ID" com.draconzmea.partyarena
+            sleep 0.6
+          done
+          for people in 2 3 4; do
+            SIMCTL_CHILD_ARENA_SMOKE_GAME=3 SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$people" SIMCTL_CHILD_ARENA_SMOKE_BOTS=0 xcrun simctl launch --terminate-running-process "$SIM_ID" com.draconzmea.partyarena
+          done
+          xcrun simctl io "$SIM_ID" screenshot simulator-launch.png
+          xcrun simctl shutdown "$SIM_ID"
       - name: Package and verify
         run: |
           mkdir -p dist/Payload

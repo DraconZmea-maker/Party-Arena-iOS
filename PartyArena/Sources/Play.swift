@@ -53,7 +53,7 @@ final class PlayScene: ArenaScene {
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:166),size:23,color:.systemYellow)
         hud = label("",at:CGPoint(x:0,y:140),size:15)
         label(game==30 ? "По очереди нажимайте на зубы" : "Джойстик — двигаться • касание второй рукой — действие",at:CGPoint(x:0,y:-175),size:11,color:.lightGray)
-        let pause = label("Ⅱ",at:CGPoint(x:374,y:161),size:27,name:"pause");pause.zPosition = 20
+        let pause = label("Ⅱ",at:CGPoint(x:338,y:157),size:27,name:"pause");pause.zPosition = 20
         countdown = label(MiniGame.all[game].rule,at:CGPoint(x:0,y:9),size:20,color:.white)
         countdown?.zPosition = 20
         let backdrop = SKShapeNode(rectOf:CGSize(width:590,height:72),cornerRadius:15)
@@ -97,7 +97,7 @@ final class PlayScene: ArenaScene {
             icon.position = positions[i];icon.zPosition = 4;addChild(icon)
             fighters.append(Fighter(node:icon,human:i<humans,target:CGPoint(x:0,y:0)))
             if i<humans && game != 23 && game != 24 {
-                let corners = [CGPoint(x:-356,y:-111),CGPoint(x:356,y:106),CGPoint(x:-356,y:106),CGPoint(x:356,y:-111)]
+                let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)]
                 let radius=44*CGFloat(Store.shared.joystickScale)
                 let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[i].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[i].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
                 let dot = SKShapeNode(circleOfRadius:radius*0.27);dot.fillColor = SKColor.players[i];dot.strokeColor = .white;dot.name="knob\(i)";stick.addChild(dot)
@@ -237,7 +237,7 @@ final class PlayScene: ArenaScene {
             let node = hit.name == nil ? hit.parent:hit
             if game==30 {if turn<humans,let name=node?.name,name.hasPrefix("tooth"),let id=Int(name.dropFirst(5)){pickTooth(id)};continue}
             if game==32 {if turn<humans,let name=node?.name,name.hasPrefix("chest"),let id=Int(name.dropFirst(5)){pickChest(id)};continue}
-            let corners = [CGPoint(x:-356,y:-111),CGPoint(x:356,y:106),CGPoint(x:-356,y:106),CGPoint(x:356,y:-111)]
+            let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)]
             if let id = (0..<humans).min(by:{distance(corners[$0],point)<distance(corners[$1],point)}),distance(corners[id],point)<CGFloat(70*Store.shared.joystickScale) {
                 inputTouches[ObjectIdentifier(touch)] = (id,corners[id]);updateTouch(touch)
             } else {
@@ -507,7 +507,7 @@ final class PlayScene: ArenaScene {
         let draw=fighters.allSatisfy{!$0.alive}
         let order = fighters.indices.sorted{
         if fighters[$0].alive != fighters[$1].alive {return fighters[$0].alive}
-        if !fighters[$0].alive && !fighters[$1].alive, let a=placements.firstIndex(of:$0),let b=placements.firstIndex(of:$1){return a>b}
+        if !fighters[$0].alive && !fighters[$1].alive, let a=placements.firstIndex(of:$0),let b=placements.firstIndex(of:$1){return a<b}
         return fighters[$0].score == fighters[$1].score ? fighters[$0].health>fighters[$1].health : fighters[$0].score>fighters[$1].score
     }
         if draw {Store.shared.recordDraw()} else {Store.shared.record(order[0])}

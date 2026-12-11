@@ -32,7 +32,7 @@ final class SpecialGameScene: ArenaScene {
         background()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:164),size:27,color:.systemYellow)
         info=label(MiniGame.all[game].rule,at:CGPoint(x:0,y:127),size:15)
-        button("МЕНЮ",at:CGPoint(x:356,y:164),width:90){[weak self] in self?.controller?.openMenu()}
+        button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         if game==30 {resetTeeth()}
         if game==31 || game==23 {
             signal=Double.random(in:2...6)

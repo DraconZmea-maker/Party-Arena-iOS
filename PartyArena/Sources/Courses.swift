@@ -1,0 +1,216 @@
+import UIKit
+import SpriteKit
+
+final class CourseScene: ArenaScene {
+    let game:Int,humans:Int,bots:Int,tournament:Tournament?
+    let track:Int
+    private var cars:[SKNode]=[],velocity:[CGVector]=[],steering:[CGVector]=[]
+    private var nextGate:[Int]=[],laps:[Int]=[],checkpoints:[CGFloat]=[],jump:[CGFloat]=[],finished:[Bool]=[]
+    private var elapsed=0.0,last=0.0
+    private var hud:SKLabelNode?
+    private var racePoints:[CGPoint]=[]
+    private var done=false
+    private var count:Int {humans+bots}
+    init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?,track:Int=0){
+        self.game=game;self.humans=humans;self.bots=bots;self.tournament=tournament;self.track=track
+        super.init(size:size,controller:controller)
+    }
+    required init?(coder:NSCoder){fatalError()}
+    override func didMove(to view:SKView){
+        background()
+        if game==2 {drawTrack()} else {drawParkour()}
+        label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : "ПАРКУР",at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
+        hud=label("",at:CGPoint(x:0,y:132),size:14)
+        button("МЕНЮ",at:CGPoint(x:356,y:162),width:90){[weak self] in self?.controller?.openMenu()}
+        let starts:[CGPoint]=game==2 ?
+            [CGPoint(x:-212,y:-79),CGPoint(x:-212,y:-58),CGPoint(x:-212,y:-37),CGPoint(x:-212,y:-16)] :
+            [CGPoint(x:-240,y:-70),CGPoint(x:-228,y:-65),CGPoint(x:-216,y:-70),CGPoint(x:-204,y:-65)]
+        for id in 0..<count {
+            let model=ArenaArt.avatar(id,mode:game)
+            model.position=starts[id];model.zPosition=5;addChild(model);cars.append(model)
+            velocity.append(.zero);steering.append(.zero);nextGate.append(0);laps.append(0)
+            checkpoints.append(-240);jump.append(0);finished.append(false)
+        }
+        for id in 0..<humans {
+            let center=corner(id),radius=44*CGFloat(Store.shared.joystickScale)
+            let stick=SKShapeNode(circleOfRadius:radius)
+            stick.fillColor=SKColor.players[id].withAlphaComponent(0.22)
+            stick.strokeColor=SKColor.players[id];stick.position=center;stick.name="stick\(id)"
+            stick.zPosition=12;addChild(stick)
+        }
+    }
+    private func corner(_ id:Int)->CGPoint {
+        [CGPoint(x:-358,y:-131),CGPoint(x:358,y:106),CGPoint(x:-358,y:106),CGPoint(x:358,y:-131)][id]
+    }
+    private func drawTrack(){
+        let presets:[[CGPoint]]=[
+            [CGPoint(x:-215,y:-70),CGPoint(x:-100,y:-86),CGPoint(x:120,y:-80),CGPoint(x:220,y:-30),CGPoint(x:160,y:70),CGPoint(x:-115,y:83),CGPoint(x:-220,y:25)],
+            [CGPoint(x:-210,y:-70),CGPoint(x:-45,y:-80),CGPoint(x:158,y:-63),CGPoint(x:220,y:37),CGPoint(x:93,y:83),CGPoint(x:-125,y:68),CGPoint(x:-228,y:12)],
+            [CGPoint(x:-215,y:-70),CGPoint(x:-95,y:-76),CGPoint(x:90,y:-86),CGPoint(x:200,y:-25),CGPoint(x:135,y:65),CGPoint(x:-125,y:78),CGPoint(x:-205,y:30)],
+            [CGPoint(x:-210,y:-72),CGPoint(x:16,y:-82),CGPoint(x:208,y:-45),CGPoint(x:185,y:61),CGPoint(x:-55,y:82),CGPoint(x:-215,y:28)],
+            [CGPoint(x:-215,y:-70),CGPoint(x:0,y:-79),CGPoint(x:215,y:-65),CGPoint(x:220,y:55),CGPoint(x:0,y:80),CGPoint(x:-210,y:60)]
+        ]
+        racePoints=presets[track%5]
+        let path=CGMutablePath()
+        path.move(to:racePoints[0])
+        for point in racePoints.dropFirst(){path.addLine(to:point)}
+        path.closeSubpath()
+        let verge=SKShapeNode(path:path)
+        verge.strokeColor=track==1 ? .systemOrange:track==3 ? .white:.systemGreen
+        verge.lineWidth=88;verge.fillColor=.clear;verge.zPosition = -2;addChild(verge)
+        let road=SKShapeNode(path:path)
+        road.strokeColor=SKColor(white:0.22,alpha:1);road.lineWidth=65;road.fillColor=.clear
+        road.zPosition = -1;addChild(road)
+        let stripe=SKShapeNode(path:path)
+        stripe.strokeColor=.white.withAlphaComponent(0.65);stripe.lineWidth=2
+        stripe.zPosition=0;addChild(stripe)
+        let finish=SKShapeNode(rectOf:CGSize(width:5,height:65))
+        finish.position=CGPoint(x:-205,y:-70);finish.fillColor=.white;finish.strokeColor=.black
+        finish.zPosition=1;addChild(finish)
+        for (index,point) in racePoints.enumerated() where index%2==0 {
+            let marker=SKShapeNode(circleOfRadius:5);marker.fillColor=.systemYellow;marker.strokeColor=.clear
+            marker.position=point;marker.zPosition=2;addChild(marker)
+        }
+    }
+    private func drawParkour(){
+        let ground=SKShapeNode(rectOf:CGSize(width:540,height:220))
+        ground.fillColor=.systemTeal.withAlphaComponent(0.15);ground.strokeColor=.clear
+        ground.zPosition = -2;addChild(ground)
+        for i in 0..<8 {
+            let x=CGFloat(i)*67-220
+            let block=SKShapeNode(rectOf:CGSize(width:i%3==0 ? 32:44,height:12),cornerRadius:3)
+            block.position=CGPoint(x:x,y:CGFloat(i%3)*25-102)
+            block.fillColor=i%4==0 ? .systemRed:.systemGray;block.strokeColor=.white
+            block.name="obstacle\(i)";addChild(block)
+            if i%3==1 {
+                let flag=SKShapeNode(rectOf:CGSize(width:3,height:45))
+                flag.position=CGPoint(x:x+20,y:-66);flag.fillColor=.systemGreen;flag.strokeColor=.clear
+                addChild(flag)
+            }
+        }
+        let finish=SKShapeNode(rectOf:CGSize(width:8,height:205))
+        finish.position=CGPoint(x:245,y:0);finish.fillColor=.systemYellow;finish.strokeColor=.clear
+        addChild(finish)
+    }
+    override func touchesBegan(_ touches:Set<UITouch>,with event:UIEvent?){
+        for touch in touches {
+            let p=touch.location(in:self),name=atPoint(p).name ?? ""
+            if let action=buttons[name]{action();continue}
+            let near=(0..<humans).min{distance(corner($0),p)<distance(corner($1),p)} ?? 0
+            if distance(corner(near),p)<CGFloat(70*Store.shared.joystickScale) {
+                updateStick(near,p)
+            } else {
+                let id=humans==1 ? 0:humans==2 ? (p.x<0 ? 0:1):
+                    p.y<0 ? (p.x<0 ? 0:min(1,humans-1)) : (p.x<0 ? min(2,humans-1):humans-1)
+                if game==2 {velocity[id].dx *= 0.55;velocity[id].dy *= 0.55}
+                else if jump[id] <= 0 {jump[id]=0.7}
+            }
+        }
+    }
+    override func touchesMoved(_ touches:Set<UITouch>,with event:UIEvent?){
+        for touch in touches {
+            let p=touch.location(in:self)
+            if let id=(0..<humans).min(by:{distance(corner($0),p)<distance(corner($1),p)}),
+               distance(corner(id),p)<120 {updateStick(id,p)}
+        }
+    }
+    override func touchesEnded(_ touches:Set<UITouch>,with event:UIEvent?){
+        for touch in touches {
+            let p=touch.location(in:self)
+            if let id=(0..<humans).min(by:{distance(corner($0),p)<distance(corner($1),p)}),
+               distance(corner(id),p)<120 {steering[id] = .zero}
+        }
+    }
+    private func updateStick(_ id:Int,_ p:CGPoint){
+        let c=corner(id),dx=p.x-c.x,dy=p.y-c.y,mag=max(44,hypot(dx,dy))
+        steering[id]=CGVector(dx:dx/mag,dy:dy/mag)
+    }
+    override func update(_ now:TimeInterval){
+        if last==0 {last=now;return}
+        let dt=min(0.05,now-last);last=now
+        if done{return}
+        elapsed+=dt;Store.shared.addTime(game,dt)
+        for id in 0..<count where !finished[id] {
+            if game==2 {drive(id,dt)} else {runParkour(id,dt)}
+        }
+        hud?.text=game==2 ?
+            String(format:"%.1f с • круги %@",elapsed,laps.prefix(count).map{"\($0)/3"}.joined(separator:"  ")) :
+            String(format:"%.1f с • впереди %@",elapsed,["🔴","🔵","🟢","🟡"][cars.indices.max(by:{cars[$0].position.x<cars[$1].position.x}) ?? 0])
+        if elapsed>=120 {end()}
+    }
+    private func drive(_ id:Int,_ dt:Double){
+        let p=cars[id].position,goal=racePoints[nextGate[id]]
+        if id>=humans {
+            let dx=goal.x-p.x,dy=goal.y-p.y,mag=max(1,hypot(dx,dy))
+            steering[id]=CGVector(dx:dx/mag,dy:dy/mag)
+        }
+        let push=CGFloat(210*dt)
+        velocity[id].dx += steering[id].dx*push;velocity[id].dy += steering[id].dy*push
+        let speed=hypot(velocity[id].dx,velocity[id].dy),limit:CGFloat=160
+        if speed>limit {velocity[id].dx*=limit/speed;velocity[id].dy*=limit/speed}
+        let nearest=racePoints.indices.map{index -> CGFloat in
+            let a=racePoints[index],b=racePoints[(index+1)%racePoints.count]
+            let dx=b.x-a.x,dy=b.y-a.y
+            let t=max(0,min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/max(1,dx*dx+dy*dy)))
+            return distance(p,CGPoint(x:a.x+t*dx,y:a.y+t*dy))
+        }.min() ?? 0
+        let offTrack=nearest>84
+        velocity[id].dx*=offTrack ? 0.9:0.985
+        velocity[id].dy*=offTrack ? 0.9:0.985
+        for other in cars.indices where other != id && distance(cars[other].position,p)<25 {
+            velocity[id].dx *= -0.4;velocity[id].dy *= -0.4
+        }
+        cars[id].position.x+=velocity[id].dx*CGFloat(dt)
+        cars[id].position.y+=velocity[id].dy*CGFloat(dt)
+        cars[id].zRotation=atan2(velocity[id].dy,velocity[id].dx)
+        if distance(cars[id].position,goal)<36 {
+            nextGate[id]=(nextGate[id]+1)%racePoints.count
+            if nextGate[id]==0 {
+                laps[id]+=1
+                if laps[id]>=3 {finished[id]=true;end(winner:id)}
+            }
+        }
+    }
+    private func runParkour(_ id:Int,_ dt:Double){
+        let p=cars[id].position
+        if id>=humans {
+            steering[id].dx=1
+            if Int(p.x+240)%65<20 && jump[id]<=0 {jump[id]=0.7}
+        }
+        let speed:CGFloat=130
+        cars[id].position.x+=steering[id].dx*speed*CGFloat(dt)
+        jump[id]=max(0,jump[id]-dt)
+        cars[id].position.y = -70+CGFloat(sin((0.7-jump[id])/0.7 * .pi))*52*(jump[id]>0 ? 1:0)
+        for i in 0..<8 {
+            let x=CGFloat(i)*67-220
+            if abs(cars[id].position.x-x)<14 && jump[id]<=0 {
+                cars[id].position.x=checkpoints[id]
+                break
+            }
+            if cars[id].position.x>x+20 && i%3==1 {checkpoints[id]=x+20}
+        }
+        if cars[id].position.x>240 {finished[id]=true;end(winner:id)}
+    }
+    private func end(winner:Int?=nil){
+        guard !done else{return};done=true
+        let order=(0..<count).sorted{
+            if $0==winner{return true};if $1==winner{return false}
+            return game==2 ? laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1] :
+                cars[$0].position.x>cars[$1].position.x
+        }
+        Store.shared.record(order[0])
+        if let tournament=tournament {
+            tournament.award(order)
+            if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
+            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
+        } else {
+            let panel=SKShapeNode(rectOf:CGSize(width:460,height:230),cornerRadius:25)
+            panel.fillColor=.black;panel.strokeColor=.systemYellow;panel.zPosition=20;addChild(panel)
+            let title=label("🏆 ПОБЕДИЛ \(order[0]+1)-Й ИГРОК",at:CGPoint(x:0,y:53),size:25)
+            title.zPosition=21
+            button("МЕНЮ",at:CGPoint(x:0,y:-55),width:170){[weak self] in self?.controller?.openMenu()}
+            children.last?.zPosition=21
+        }
+    }
+    private func distance(_ a:CGPoint,_ b:CGPoint)->CGFloat{hypot(a.x-b.x,a.y-b.y)}
+}

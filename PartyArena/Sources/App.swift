@@ -69,9 +69,15 @@ struct MiniGame {
         .init(title:"Полицейская погоня",rule:"Лови беглецов или убегай",symbol:"🚓"),
         .init(title:"Гонки на лошадях",rule:"Перепрыгни барьеры и выиграй",symbol:"🐎"),
         .init(title:"Королевская битва",rule:"Выживи в сужающемся круге",symbol:"👑"),
-        .init(title:"Зубы крокодила",rule:"По очереди нажимайте на зубы — опасный зуб выбивает игрока",symbol:"🐊"),
-        .init(title:"Светофор",rule:"Нажми кнопку первым, когда загорится зелёный",symbol:"🚦"),
-        .init(title:"Счастливый сундук",rule:"Выбери сундук и получи случайные очки",symbol:"🎁")
+        .init(title:"Зубастый крокодил",rule:"По очереди нажимайте на зубы — опасный зуб выбивает игрока",symbol:"🐊"),
+        .init(title:"Быстрая реакция",rule:"Нажми после зелёного сигнала быстрее соперников",symbol:"🚦"),
+        .init(title:"Поймай цель",rule:"Касайся мишеней в своей зоне за 30 секунд",symbol:"🎯"),
+        .init(title:"Чувство времени",rule:"Останови скрытый таймер ближе к заданному времени",symbol:"⏱️"),
+        .init(title:"Счастливый сундук",rule:"Открой сундуки и собери больше сокровищ",symbol:"🎁"),
+        .init(title:"Хрупкий мост",rule:"Выбирай безопасную платформу и выживи",symbol:"🌉"),
+        .init(title:"Найди пару",rule:"Найди больше совпадающих пар из 30 карточек",symbol:"🃏"),
+        .init(title:"Не потеряй круг",rule:"Следи за своим кругом во время перемешивания",symbol:"🔵"),
+        .init(title:"Пчелиные ульи",rule:"Посчитай пчёл и найди самый полный улей",symbol:"🐝")
     ]
 }
 
@@ -85,6 +91,14 @@ final class Store {
     var effects: Float { get { defaults.object(forKey:"effects") as? Float ?? 0.7 } set { defaults.set(newValue,forKey:"effects") } }
     var haptics: Bool { get { defaults.object(forKey:"haptics") as? Bool ?? true } set { defaults.set(newValue,forKey:"haptics") } }
     var controlSize: Int { get { defaults.integer(forKey:"controls") } set { defaults.set(newValue,forKey:"controls") } }
+    var joystickScale: Double {
+        let value=defaults.object(forKey:"joystickScale") as? Int ?? 100
+        return Double(value)/100
+    }
+    func cycleJoystickScale() {
+        let value=Int(joystickScale*100)
+        defaults.set(value>=150 ? 75:value+25,forKey:"joystickScale")
+    }
     var interfaceScale: Int { get { defaults.integer(forKey:"interfaceScale") } set { defaults.set(newValue,forKey:"interfaceScale") } }
     var totalTime: TimeInterval { defaults.double(forKey:"totalTime") + Date().timeIntervalSince(activeSince) }
     func flushTime() { defaults.set(totalTime,forKey:"totalTime"); activeSince = Date() }
@@ -92,6 +106,7 @@ final class Store {
     func addTime(_ index: Int, _ seconds: Double) { defaults.set(defaults.double(forKey:"time\(index)")+seconds,forKey:"time\(index)") }
     func gameTime(_ index: Int) -> Double { defaults.double(forKey:"time\(index)") }
     func record(_ winner: Int) { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches"); defaults.set(defaults.integer(forKey:"win\(winner)")+1,forKey:"win\(winner)") }
+    func recordDraw() { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches") }
     func completeTournament() { defaults.set(defaults.integer(forKey:"tournaments")+1,forKey:"tournaments") }
     var matches: Int { defaults.integer(forKey:"matches") }
     var tournaments: Int { defaults.integer(forKey:"tournaments") }

@@ -42,6 +42,14 @@ final class PlayScene: ArenaScene {
     }
     required init?(coder:NSCoder){fatalError()}
     override func didMove(to view:SKView) {
+        if game==2 || game==15 {
+            controller?.show(CourseScene(size:size,controller:controller!,game:game,humans:humans,bots:bots,tournament:tournament,track:game==2 ? Int.random(in:0..<5):0))
+            return
+        }
+        if game>=30 {
+            controller?.show(SpecialGameScene(size:size,controller:controller!,game:game,humans:humans,bots:bots,tournament:tournament))
+            return
+        }
         background(); drawArena(); setupPlayers(); setupGame()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:166),size:23,color:.systemYellow)
         hud = label("",at:CGPoint(x:0,y:140),size:15)
@@ -54,8 +62,7 @@ final class PlayScene: ArenaScene {
         run(.sequence([.wait(forDuration:2),.run { [weak self] in self?.countdown?.text = "3" },.wait(forDuration:0.65),.run { [weak self] in self?.countdown?.text = "2" },.wait(forDuration:0.65),.run { [weak self] in self?.countdown?.text = "1" },.wait(forDuration:0.65),.run { [weak self] in self?.countdown?.removeFromParent();self?.childNode(withName:"intro")?.removeFromParent();self?.started = true }]))
     }
     private func drawArena(){
-        let board = SKShapeNode(rectOf:field.size,cornerRadius:22)
-        board.fillColor = SKColor(red:0.12,green:0.18,blue:0.29,alpha:1);board.strokeColor = .systemTeal;board.lineWidth = 3;board.zPosition = -2;addChild(board)
+        addChild(ArenaArt.themedField(mode:game,size:field.size))
         let mode = game
         if [3,6,16,29].contains(mode) {
             let circle = SKShapeNode(circleOfRadius:113);circle.strokeColor = .white.withAlphaComponent(0.55);circle.lineWidth = 5;circle.fillColor = .clear;addChild(circle)
@@ -86,20 +93,15 @@ final class PlayScene: ArenaScene {
     }
     private func setupPlayers(){
         let positions = [CGPoint(x:-190,y:-65),CGPoint(x:190,y:65),CGPoint(x:-190,y:65),CGPoint(x:190,y:-65)]
-        let symbols = ["🧑‍🚀","🥷","🧙","🦸"]
         for i in 0..<participants {
-            let icon = SKLabelNode(fontNamed:"AppleColorEmoji")
-            icon.text = game == 0 ? "🚜" : game == 2 ? "🏎" : game == 5 ? "🐍" : game == 10 ? "🚀" : game == 18 ? "🚢" : game == 19 ? "🚤" : game == 28 ? "🐎" : symbols[i]
-            icon.fontSize = 32;icon.verticalAlignmentMode = .center;icon.horizontalAlignmentMode = .center
+            let icon = ArenaArt.avatar(i,mode:game)
             icon.position = positions[i];icon.zPosition = 4;addChild(icon)
-            let ring = SKShapeNode(circleOfRadius:19);ring.strokeColor = SKColor.players[i];ring.lineWidth = 4;ring.fillColor = .clear;ring.zPosition = -0.1;icon.addChild(ring)
             fighters.append(Fighter(node:icon,human:i<humans,target:CGPoint(x:0,y:0)))
-            if i<humans && game != 30 && game != 32 {
+            if i<humans && game != 23 && game != 24 {
                 let corners = [CGPoint(x:-356,y:-111),CGPoint(x:356,y:106),CGPoint(x:-356,y:106),CGPoint(x:356,y:-111)]
-                let stick = SKShapeNode(circleOfRadius:CGFloat(42+Store.shared.controlSize%3*7));stick.fillColor = SKColor.players[i].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[i].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
-                let dot = SKShapeNode(circleOfRadius:8);dot.fillColor = SKColor.players[i];dot.strokeColor = .clear;stick.addChild(dot)
-                let action = SKShapeNode(circleOfRadius:25);action.fillColor = SKColor.players[i].withAlphaComponent(0.7);action.strokeColor = .white;action.position = CGPoint(x:corners[i].x+(i==0 || i==2 ? 88:-88),y:corners[i].y);action.name = "action\(i)";action.zPosition = 10;addChild(action)
-                let icon = SKLabelNode(text:"●");icon.fontSize = 15;icon.verticalAlignmentMode = .center;icon.name = "action\(i)";action.addChild(icon)
+                let radius=44*CGFloat(Store.shared.joystickScale)
+                let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[i].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[i].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
+                let dot = SKShapeNode(circleOfRadius:radius*0.27);dot.fillColor = SKColor.players[i];dot.strokeColor = .white;dot.name="knob\(i)";stick.addChild(dot)
             }
         }
     }
@@ -205,17 +207,24 @@ final class PlayScene: ArenaScene {
             let node = hit.name == nil ? hit.parent:hit
             if game==30 {if turn<humans,let name=node?.name,name.hasPrefix("tooth"),let id=Int(name.dropFirst(5)){pickTooth(id)};continue}
             if game==32 {if turn<humans,let name=node?.name,name.hasPrefix("chest"),let id=Int(name.dropFirst(5)){pickChest(id)};continue}
-            if let name = node?.name,name.hasPrefix("action"),let id = Int(name.dropFirst(6)),id<humans {fire(id);continue}
             let corners = [CGPoint(x:-356,y:-111),CGPoint(x:356,y:106),CGPoint(x:-356,y:106),CGPoint(x:356,y:-111)]
-            if let id = (0..<humans).min(by:{distance(corners[$0],point)<distance(corners[$1],point)}),distance(corners[id],point)<100 {inputTouches[ObjectIdentifier(touch)] = (id,corners[id]);updateTouch(touch)}
-            else if game==23 || game==24 {fire(Int.random(in:0..<humans))}
+            if let id = (0..<humans).min(by:{distance(corners[$0],point)<distance(corners[$1],point)}),distance(corners[id],point)<CGFloat(70*Store.shared.joystickScale) {
+                inputTouches[ObjectIdentifier(touch)] = (id,corners[id]);updateTouch(touch)
+            } else {
+                let id:Int
+                if humans==1{id=0}
+                else if humans==2{id=point.x<0 ? 0:1}
+                else if humans==3{id=point.y<0 ? (point.x<0 ? 0:1):2}
+                else{id=point.y<0 ? (point.x<0 ? 0:3):(point.x<0 ? 2:1)}
+                if id<humans {fire(id)}
+            }
         }
     }
     override func touchesMoved(_ touches:Set<UITouch>,with event:UIEvent?){for touch in touches {updateTouch(touch)}}
     override func touchesCancelled(_ touches:Set<UITouch>,with event:UIEvent?){release(touches)}
     override func touchesEnded(_ touches:Set<UITouch>,with event:UIEvent?){release(touches)}
-    private func updateTouch(_ touch:UITouch){guard let (id,center) = inputTouches[ObjectIdentifier(touch)] else{return};let point = touch.location(in:self);let dx = point.x-center.x,dy = point.y-center.y;let length = max(35,sqrt(dx*dx+dy*dy));fighters[id].input = CGVector(dx:dx/length,dy:dy/length)}
-    private func release(_ touches:Set<UITouch>){for touch in touches {if let (id,_) = inputTouches.removeValue(forKey:ObjectIdentifier(touch)){fighters[id].input = .zero}}}
+    private func updateTouch(_ touch:UITouch){guard let (id,center) = inputTouches[ObjectIdentifier(touch)] else{return};let point = touch.location(in:self);let dx = point.x-center.x,dy = point.y-center.y;let length = max(44*CGFloat(Store.shared.joystickScale),sqrt(dx*dx+dy*dy));fighters[id].input = CGVector(dx:dx/length,dy:dy/length);if let knob=childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)"){knob.position=CGPoint(x:dx/length*30,y:dy/length*30)}}
+    private func release(_ touches:Set<UITouch>){for touch in touches {if let (id,_) = inputTouches.removeValue(forKey:ObjectIdentifier(touch)){fighters[id].input = .zero;childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)")?.position = .zero}}}
     private func pauseMenu(){guard started && !finished else{return};pausedGame = true;let shade = SKShapeNode(rectOf:CGSize(width:520,height:260),cornerRadius:25);shade.fillColor = .black.withAlphaComponent(0.93);shade.strokeColor = .systemYellow;shade.zPosition = 30;shade.name = "shade";addChild(shade);overlay.append(shade)
         menuButton("ПРОДОЛЖИТЬ",at:CGPoint(x:0,y:60)){[weak self] in self?.closePause()}
         menuButton("ЗАНОВО",at:CGPoint(x:0,y:0)){[weak self] in guard let self = self else{return};self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:self.game,humans:self.humans,bots:self.bots,tournament:self.tournament))}
@@ -264,8 +273,8 @@ final class PlayScene: ArenaScene {
         hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["🔴","🔵","🟢","🟡"][$0.offset]): \($0.element.score)"}.joined(separator:"     ")
         if game==24 {hud?.text = elapsed<signal ? "Запоминай: \(memoryPattern.map{["⬅️","➡️","⬆️","⬇️"][$0]}.joined())" : "Повтори джойстиком и кнопкой ●: \(memoryPattern.count) шагов"}
         if game==31 {hud?.text = elapsed<signal ? "Жди зелёный..." : "🟢 НАЖМИ!"}
-        if bots>0 && !fighters[0].alive {endGame();return}
-        if [3,6,7,8,16,26,29].contains(game) && fighters.filter({$0.alive}).count<=1 && participants>1 {endGame()}
+        if humans==1 && bots>0 && !fighters[0].alive {endGame();return}
+        if fighters.filter({$0.alive}).count<=1 && participants>1 {endGame()}
     }
     private func bot(_ id:Int,_ dt:Double){
         guard fighters[id].alive else{return}
@@ -368,18 +377,21 @@ final class PlayScene: ArenaScene {
     private func meteors(_ dt:Double){if spawn>0.55 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-250...250),y:116),kind:"☄️",value:0)};for item in objects where item.name=="item0" {item.position.y-=CGFloat(dt*155);if item.position.y < -115 {item.removeFromParent()};for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<23 {damage(i,1);item.removeFromParent()}};objects.removeAll{$0.parent == nil}}
     private func chase(_ dt:Double){if participants<2{return};for i in 1..<participants where fighters[i].alive && distance(fighters[0].node.position,fighters[i].node.position)<32 {fighters[0].score+=1;fighters[i].score-=1;fighters[i].node.position = CGPoint(x:CGFloat.random(in:-190...190),y:CGFloat.random(in:-75...75))};if elapsed.truncatingRemainder(dividingBy:8)<dt {fighters[0].score-=1}}
     private func damage(_ id:Int,_ amount:Int){guard fighters[id].alive && fighters[id].cooldown <= 0 else{return};fighters[id].health-=amount;fighters[id].cooldown = 0.7;fighters[id].node.run(.sequence([.fadeAlpha(to:0.3,duration:0.1),.fadeAlpha(to:1,duration:0.1)]));if fighters[id].health<=0 {fighters[id].alive = false;for j in fighters.indices where j != id && fighters[j].alive {fighters[j].score+=1}}}
-    private func endGame(){guard !finished else{return};finished = true;let order = fighters.indices.sorted{
+    private func endGame(){guard !finished else{return};finished = true
+        let draw=fighters.allSatisfy{!$0.alive}
+        let order = fighters.indices.sorted{
         if fighters[$0].alive != fighters[$1].alive {return fighters[$0].alive}
         return fighters[$0].score == fighters[$1].score ? fighters[$0].health>fighters[$1].health : fighters[$0].score>fighters[$1].score
-    };Store.shared.record(order[0])
+    }
+        if draw {Store.shared.recordDraw()} else {Store.shared.record(order[0])}
         if let tournament = tournament {
-            tournament.award(order)
+            tournament.award(order,draw:draw)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
             controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
             return
         }
         let shade = SKShapeNode(rectOf:CGSize(width:620,height:315),cornerRadius:26);shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition = 30;addChild(shade)
-        let title = label("🏆  ПОБЕДИЛ \(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][order[0]])",at:CGPoint(x:0,y:116),size:25,color:SKColor.players[order[0]]);title.zPosition = 31
+        let title = label(draw ? "НИЧЬЯ" : "🏆  ПОБЕДИЛ \(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][order[0]])",at:CGPoint(x:0,y:116),size:25,color:SKColor.players[order[0]]);title.zPosition = 31
         for (rank,id) in order.enumerated(){let line = label("\(rank+1). \(["Красный","Синий","Зелёный","Жёлтый"][id]) — \(fighters[id].score)",at:CGPoint(x:0,y:75-CGFloat(rank)*26),size:16);line.zPosition = 31}
         menuButton("ИГРАТЬ СНОВА",at:CGPoint(x:-195,y:-117)){[weak self] in guard let self = self else{return};self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:self.game,humans:self.humans,bots:self.bots))}
         menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let next = (self.game+1)%MiniGame.all.count;self.controller?.show(PlayScene(size:self.size,controller:self.controller!,game:next,humans:self.humans,bots:self.bots))}

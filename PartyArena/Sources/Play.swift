@@ -825,7 +825,9 @@ final class PlayScene: ArenaScene {
         }
     }
     private func showEndResult(order:[Int],draw:Bool,winning:[Int]){
-        if draw {Store.shared.recordDraw()} else {Store.shared.record(original(order[0]))}
+        if draw {Store.shared.recordDraw()}
+        else if game==1 {Store.shared.recordTeam(winning.map{original($0)})}
+        else {Store.shared.record(original(order[0]))}
         if let tournament = tournament {
             if game==1 {tournament.awardTeams(winning,order:order,draw:draw)}
             else {tournament.award(order,draw:draw)}

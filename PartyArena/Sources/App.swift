@@ -160,6 +160,10 @@ final class Store {
     func addTime(_ index: Int, _ seconds: Double) { defaults.set(defaults.double(forKey:"time\(index)")+seconds,forKey:"time\(index)") }
     func gameTime(_ index: Int) -> Double { defaults.double(forKey:"time\(index)") }
     func record(_ winner: Int) { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches"); defaults.set(defaults.integer(forKey:"win\(winner)")+1,forKey:"win\(winner)") }
+    func recordTeam(_ winners:[Int]) {
+        defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches")
+        for id in Set(winners) {defaults.set(defaults.integer(forKey:"win\(id)")+1,forKey:"win\(id)")}
+    }
     func recordDraw() { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches") }
     func completeTournament() { defaults.set(defaults.integer(forKey:"tournaments")+1,forKey:"tournaments") }
     var matches: Int { defaults.integer(forKey:"matches") }

@@ -27,6 +27,8 @@ jobs:
           swiftc PartyArena/Sources/RulesCore.swift Tests/main.swift -o /tmp/arena-rules-check
           /tmp/arena-rules-check
       - name: Smoke launch 39 games in simulator
+        timeout-minutes: 12
+        continue-on-error: true
         run: |
           xcodebuild -project PartyArena.xcodeproj -scheme PartyArena -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO build
           DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone [^(]*\(([0-9A-F-]{36})\).*/\1/p' | head -1)

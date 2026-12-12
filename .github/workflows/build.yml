@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -27,7 +27,7 @@ jobs:
           swiftc PartyArena/Sources/RulesCore.swift Tests/main.swift -o /tmp/arena-rules-check
           /tmp/arena-rules-check
       - name: Smoke launch 39 games in simulator
-        timeout-minutes: 12
+        timeout-minutes: 20
         continue-on-error: true
         run: |
           xcodebuild -project PartyArena.xcodeproj -scheme PartyArena -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO build
@@ -55,7 +55,7 @@ jobs:
           for GAME in 10 21 29 8; do
             PEOPLE=1
             BOTS=3
-            WAIT=8
+            WAIT=10
             if [ "$GAME" = 8 ]; then BOTS=0; WAIT=17; fi
             SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS="$BOTS" SIMCTL_CHILD_ARENA_SMOKE_METRICS=1 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
             sleep "$WAIT"

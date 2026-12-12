@@ -619,7 +619,7 @@ final class PlayScene: ArenaScene {
         let angle=atan2(botAim[id].dy,botAim[id].dx)
         if game==10 {fighters[id].node.zRotation=angle}
         else {fighters[id].node.xScale=cos(angle)<0 ? -1:1}
-        if elapsed>=botNextShot[id] && fighters[id].cooldown<=0 && distanceToEnemy<380 {
+        if elapsed>=botNextShot[id] && fighters[id].cooldown<=0 && distanceToEnemy<600 {
             fire(id)
             botNextShot[id]=elapsed+Double.random(in:ArenaRules.botShotInterval())
         }

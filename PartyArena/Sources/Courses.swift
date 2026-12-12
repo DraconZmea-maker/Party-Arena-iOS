@@ -58,8 +58,12 @@ final class CourseScene: ArenaScene {
         ]
         racePoints=presets[track%5]
         let path=CGMutablePath()
-        path.move(to:racePoints[0])
-        for point in racePoints.dropFirst(){path.addLine(to:point)}
+        let last=racePoints.last!,first=racePoints[0]
+        path.move(to:CGPoint(x:(last.x+first.x)/2,y:(last.y+first.y)/2))
+        for index in racePoints.indices {
+            let point=racePoints[index],next=racePoints[(index+1)%racePoints.count]
+            path.addQuadCurve(to:CGPoint(x:(point.x+next.x)/2,y:(point.y+next.y)/2),control:point)
+        }
         path.closeSubpath()
         let verge=SKShapeNode(path:path)
         verge.strokeColor=track==1 ? .systemOrange:track==3 ? .white:.systemGreen
@@ -70,9 +74,24 @@ final class CourseScene: ArenaScene {
         let stripe=SKShapeNode(path:path)
         stripe.strokeColor = .white.withAlphaComponent(0.65);stripe.lineWidth=2
         stripe.zPosition=0;addChild(stripe)
-        let finish=SKShapeNode(rectOf:CGSize(width:5,height:65))
-        finish.position=CGPoint(x:-205,y:-70);finish.fillColor = .white;finish.strokeColor = .black
-        finish.zPosition=1;addChild(finish)
+        for row in 0..<8 {for col in 0..<2 {
+            let tile=SKShapeNode(rectOf:CGSize(width:6,height:8))
+            tile.position=CGPoint(x:-215+CGFloat(col)*6,y:-99+CGFloat(row)*8)
+            tile.fillColor=(row+col)%2==0 ? .white:.black;tile.strokeColor = .clear
+            tile.zPosition=2;addChild(tile)
+        }}
+        if track%5==2 {
+            for i in 0..<18 {
+                let x=CGFloat((i*89)%500)-250,y=i%2==0 ? CGFloat(112+i%3*9):CGFloat(-113-i%3*8)
+                let trunk=SKShapeNode(rectOf:CGSize(width:7,height:14),cornerRadius:2)
+                trunk.fillColor = .brown;trunk.strokeColor = .clear
+                trunk.position=CGPoint(x:x,y:y-8);trunk.zPosition=0;addChild(trunk)
+                let crown=SKShapeNode(circleOfRadius:CGFloat(12+i%3*3))
+                crown.fillColor = SKColor(red:0.05,green:0.35+CGFloat(i%3)*0.08,blue:0.15,alpha:1)
+                crown.strokeColor = .systemGreen;crown.position=CGPoint(x:x,y:y)
+                crown.zPosition=1;addChild(crown)
+            }
+        }
         for (index,point) in racePoints.enumerated() where index%2==0 {
             let marker=SKShapeNode(circleOfRadius:5);marker.fillColor = .systemYellow;marker.strokeColor = .clear
             marker.position=point;marker.zPosition=2;addChild(marker)

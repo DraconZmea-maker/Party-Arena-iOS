@@ -89,22 +89,32 @@ enum ArenaArt {
         part.position = point;root.addChild(part)
     }
     private static func stickman(_ root: SKNode,tint: SKColor) {
-        let head = SKShapeNode(circleOfRadius:9)
-        head.fillColor = tint;head.strokeColor = .white;head.lineWidth = 1.5;head.position.y = 13
+        let head = SKShapeNode(ellipseOf:CGSize(width:22,height:20))
+        head.fillColor = tint;head.strokeColor = .white;head.lineWidth = 2;head.position.y = 15
         root.addChild(head)
-        shape(root,size:CGSize(width:12,height:19),radius:5,color:tint,at:CGPoint(x:0,y:-3))
+        shape(root,size:CGSize(width:17,height:20),radius:7,color:tint,at:CGPoint(x:0,y:-3))
         for x in [-1.0,1.0] {
-            let arm = SKShapeNode(rectOf:CGSize(width:5,height:16),cornerRadius:2)
-            arm.fillColor = tint;arm.strokeColor = .white;arm.lineWidth = 1
-            arm.position = CGPoint(x:x*10,y:-2);arm.zRotation = -x*0.35;root.addChild(arm)
-            let leg = SKShapeNode(rectOf:CGSize(width:5,height:16),cornerRadius:2)
-            leg.fillColor = tint;leg.strokeColor = .white;leg.lineWidth = 1
-            leg.position = CGPoint(x:x*5,y:-17);leg.zRotation = -x*0.2;root.addChild(leg)
+            let shoulder=SKNode();shoulder.position=CGPoint(x:x*10,y:4);root.addChild(shoulder)
+            let arm=SKShapeNode(rectOf:CGSize(width:7,height:17),cornerRadius:3)
+            arm.fillColor=tint;arm.strokeColor = .white;arm.lineWidth=1.3
+            arm.position.y = -8;shoulder.addChild(arm)
+            let hand=SKShapeNode(circleOfRadius:4);hand.fillColor=tint;hand.strokeColor = .white
+            hand.position.y = -16;shoulder.addChild(hand)
+            let hip=SKNode();hip.position=CGPoint(x:x*5,y:-12);root.addChild(hip)
+            let leg=SKShapeNode(rectOf:CGSize(width:8,height:17),cornerRadius:3)
+            leg.fillColor=tint;leg.strokeColor = .white;leg.lineWidth=1.3
+            leg.position.y = -8;hip.addChild(leg)
+            let shoe=SKShapeNode(ellipseOf:CGSize(width:12,height:5));shoe.fillColor = .white
+            shoe.strokeColor = tint;shoe.position=CGPoint(x:x*2,y:-16);hip.addChild(shoe)
+            let gait=SKAction.sequence([.rotate(toAngle:x*0.48,duration:0.19),.rotate(toAngle:-x*0.48,duration:0.19)])
+            shoulder.run(.repeatForever(gait));hip.run(.repeatForever(.sequence([.rotate(toAngle:-x*0.48,duration:0.19),.rotate(toAngle:x*0.48,duration:0.19)])))
         }
-        let eyes = SKShapeNode(circleOfRadius:1.8);eyes.fillColor = .white;eyes.strokeColor = .clear
-        eyes.position = CGPoint(x:3,y:15);root.addChild(eyes)
-        let walk = SKAction.sequence([.rotate(toAngle:0.12,duration:0.22),.rotate(toAngle:-0.12,duration:0.22)])
-        root.run(.repeatForever(walk))
+        for x in [-4.0,4.0] {
+            let eye=SKShapeNode(circleOfRadius:2.5);eye.fillColor = .white;eye.strokeColor = .clear
+            eye.position=CGPoint(x:x+2,y:2);head.addChild(eye)
+            let pupil=SKShapeNode(circleOfRadius:1);pupil.fillColor = .black;pupil.strokeColor = .clear
+            pupil.position=CGPoint(x:x+3,y:2);head.addChild(pupil)
+        }
     }
     private static func vehicle(_ root: SKNode,tint: SKColor,mode: Int) {
         switch mode {

@@ -27,7 +27,7 @@ final class CourseScene: ArenaScene {
         hud=label("",at:CGPoint(x:0,y:132),size:14)
         button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         let starts:[CGPoint]=game==2 ?
-            [CGPoint(x:-212,y:-79),CGPoint(x:-212,y:-58),CGPoint(x:-212,y:-37),CGPoint(x:-212,y:-16)] :
+            [CGPoint(x:-218,y:-82),CGPoint(x:-180,y:-82),CGPoint(x:-218,y:-56),CGPoint(x:-180,y:-56)] :
             [CGPoint(x:-240,y:-70),CGPoint(x:-228,y:-65),CGPoint(x:-216,y:-70),CGPoint(x:-204,y:-65)]
         for id in 0..<count {
             let model=ArenaArt.avatar(original(id),mode:game)

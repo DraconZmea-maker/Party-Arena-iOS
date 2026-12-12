@@ -35,6 +35,7 @@ final class SpecialGameScene: ArenaScene {
         background()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:164),size:27,color:.systemYellow)
         info=label(MiniGame.all[game].rule,at:CGPoint(x:0,y:127),size:15)
+        if game==30 {info?.position.y = -164}
         button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         if game==30 {resetTeeth()}
         if game==31 || game==23 {
@@ -85,6 +86,10 @@ final class SpecialGameScene: ArenaScene {
         for x in [-105.0,105.0] {
             let eye=SKShapeNode(circleOfRadius:35);eye.fillColor = .white;eye.strokeColor = .darkGray;eye.lineWidth=3
             eye.position=CGPoint(x:x,y:115);eye.name="crocEye";eye.zPosition=5;addChild(eye)
+            let brow=SKShapeNode(rectOf:CGSize(width:73,height:14),cornerRadius:7)
+            brow.fillColor = SKColor(red:0.12,green:0.38,blue:0.16,alpha:1)
+            brow.strokeColor = .clear;brow.position=CGPoint(x:x,y:141)
+            brow.zRotation=x<0 ? -0.18:0.18;brow.name="crocBrow";brow.zPosition=7;addChild(brow)
             let pupil=SKShapeNode(circleOfRadius:13);pupil.fillColor = .black;pupil.strokeColor = .clear
             pupil.position=CGPoint(x:x+6,y:109);pupil.name="crocPupil";pupil.zPosition=6;addChild(pupil)
             let nostril=SKShapeNode(circleOfRadius:8);nostril.fillColor = .darkGray;nostril.strokeColor = .clear
@@ -363,7 +368,10 @@ final class SpecialGameScene: ArenaScene {
             }
             if submitted.prefix(count).allSatisfy({$0}) {finish();return}
         }
-        if game==32 {clockLabel?.text=String(format:"%.1f с",max(0,30-elapsed))}
+        if game==32 {
+            clockLabel?.text=String(format:"%.1f с",max(0,30-elapsed))
+            info?.text=(0..<count).map{"\(player($0)): \(scores[$0])"}.joined(separator:"   ")
+        }
         if game==32 && elapsed>=30 {finish();return}
         if (game==31 || game==23) && elapsed>signal+3 {
             for id in 0..<count where !submitted[id] {submitted[id]=true;response[id]=100}
@@ -386,7 +394,14 @@ final class SpecialGameScene: ArenaScene {
                 }
                 beeSpawn+=1
             }
-            if phase==0 && beeSpawn==beeFlight.count {phase=1;signal=elapsed+7;heading("7 секунд • выбери улей с наибольшим числом пчёл")}
+            if phase==0 && beeSpawn==beeFlight.count {
+                phase=2
+                run(.sequence([.wait(forDuration:0.9),.run{[weak self] in
+                    guard let self=self,!self.ended else{return}
+                    self.phase=1;self.signal=self.elapsed+7
+                    self.heading("7 секунд • выбери улей с наибольшим числом пчёл")
+                }]))
+            }
             if phase==1 && elapsed>=signal {finish();return}
         }
         if bots>0 && botTick>0.55 {

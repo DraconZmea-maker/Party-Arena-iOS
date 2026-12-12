@@ -47,6 +47,35 @@ jobs:
             xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
           done
           echo 'PASS: 39 simulator scene launches and 3 football group layouts'
+      - name: Exercise combat and survival scenarios
+        timeout-minutes: 6
+        run: |
+          DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone [^(]*\(([0-9A-F-]{36})\).*/\1/p' | head -1)
+          test -n "$DEVICE"
+          for GAME in 10 21 29 8; do
+            PEOPLE=1
+            BOTS=3
+            WAIT=8
+            if [ "$GAME" = 8 ]; then BOTS=0; WAIT=17; fi
+            SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS="$BOTS" SIMCTL_CHILD_ARENA_SMOKE_METRICS=1 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
+            sleep "$WAIT"
+            xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
+            CONTAINER=$(xcrun simctl get_app_container "$DEVICE" com.draconzmea.partyarena data)
+            PREF="$CONTAINER/Library/Preferences/com.draconzmea.partyarena.plist"
+            if [ "$GAME" = 10 ] || [ "$GAME" = 21 ]; then
+              VALUE=$(plutil -extract "smokeBotsFired$GAME" raw -o - "$PREF")
+              test "$VALUE" -gt 0
+              echo "PASS: bot fired $VALUE shots in game $GAME"
+            elif [ "$GAME" = 29 ]; then
+              VALUE=$(plutil -extract smokeBattleAliveStart raw -o - "$PREF")
+              test "$VALUE" -eq 4
+              echo 'PASS: all four battle royale participants alive at start'
+            else
+              VALUE=$(plutil -extract smokeLaserCount raw -o - "$PREF")
+              test "$VALUE" -ge 2
+              echo "PASS: laser wave reached $VALUE simultaneous beams"
+            fi
+          done
       - name: Package and verify
         run: |
           mkdir -p dist/Payload

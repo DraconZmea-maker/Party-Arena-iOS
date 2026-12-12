@@ -64,6 +64,8 @@ final class PlayScene: ArenaScene {
     private let mazeColumns = 21, mazeRows = 9
     private var laserBeams:[LaserHazard]=[]
     private var nextLaserWave=1.8
+    private let smokeMetrics=ProcessInfo.processInfo.environment["ARENA_SMOKE_METRICS"]=="1"
+    private var smokeBattleRecorded=false
     private var field:CGRect {game==12 ? CGRect(x:-375,y:-151,width:750,height:302):CGRect(x:-270,y:-125,width:540,height:250)}
     private var participants:Int { min(4,humans+bots) }
     private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
@@ -182,6 +184,12 @@ final class PlayScene: ArenaScene {
         if game==24 {drawMemoryPads()}
         if game==15 {for i in 0..<5 {spawnItem(at:CGPoint(x:CGFloat(i)*96-192,y:CGFloat(i%2)*110-55),kind:"▣",value:0)}}
         if game==29 {hazard = 115}
+        if smokeMetrics {
+            if game==10 || game==21 {UserDefaults.standard.set(0,forKey:"smokeBotsFired\(game)")}
+            if game==29 {UserDefaults.standard.set(0,forKey:"smokeBattleAliveStart")}
+            if game==8 {UserDefaults.standard.set(0,forKey:"smokeLaserCount")}
+            UserDefaults.standard.synchronize()
+        }
         if game==10 || game==21 {
             for id in humans..<participants {botNextShot[id]=Double.random(in:0.4...0.9)}
         }
@@ -355,6 +363,11 @@ final class PlayScene: ArenaScene {
                 vector=unit(from:fighters[id].node.position,to:fighters[target].node.position)
             } else {vector=fighters[id].input}
             let projectile = SKShapeNode(circleOfRadius:game==14 ? 4:6);projectile.fillColor = SKColor.players[original(id)];projectile.strokeColor = .white;projectile.position = fighters[id].node.position;projectile.name = "shot\(id)";projectile.userData = NSMutableDictionary(dictionary:["vx":vector.dx*CGFloat(game==14 ? 225:300),"vy":vector.dy*CGFloat(game==14 ? 225:300)]);addChild(projectile);objects.append(projectile);fighters[id].cooldown = game==14 ? 0.65:0.42
+            if smokeMetrics && !fighters[id].human && (game==10 || game==21) {
+                let key="smokeBotsFired\(game)"
+                UserDefaults.standard.set(UserDefaults.standard.integer(forKey:key)+1,forKey:key)
+                UserDefaults.standard.synchronize()
+            }
         } else {fighters[id].velocity.dx += fighters[id].input.dx*110;fighters[id].velocity.dy += fighters[id].input.dy*110;fighters[id].cooldown = 0.35}
     }
     private func reaction(_ id:Int){if elapsed>=signal && phase==0 {fighters[id].score+=2;phase = 1;signal = elapsed+Double.random(in:1.3...3)} else {fighters[id].score-=1}}
@@ -436,6 +449,11 @@ final class PlayScene: ArenaScene {
             return
         }
         elapsed+=dt;clock-=dt;spawn+=dt
+        if smokeMetrics && game==29 && !smokeBattleRecorded {
+            smokeBattleRecorded=true
+            UserDefaults.standard.set(fighters.filter{$0.alive}.count,forKey:"smokeBattleAliveStart")
+            UserDefaults.standard.synchronize()
+        }
         Store.shared.addTime(game,dt)
         if game==30 || game==32 {
             choiceDelay+=dt
@@ -794,6 +812,10 @@ final class PlayScene: ArenaScene {
     private func lasers(_ dt:Double){
         if elapsed>=nextLaserWave {
             let count=ArenaRules.laserCount(elapsed),speed=ArenaRules.laserSpeed(elapsed)
+            if smokeMetrics {
+                UserDefaults.standard.set(count,forKey:"smokeLaserCount")
+                UserDefaults.standard.synchronize()
+            }
             nextLaserWave=elapsed+max(1.7,3.25-Double(count-1)*0.36)
             for index in 0..<count {
                 let angle:CGFloat=index%2==0 ? 0:.pi/2

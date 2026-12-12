@@ -2,6 +2,15 @@ import Foundation
 import CoreGraphics
 
 enum ArenaRules {
+    static func awards(_ count:Int)->[Int]{count==2 ? [2,0]:count==3 ? [3,2,0]:[3,2,1,0]}
+    static func leaders(_ scores:[Int],count:Int)->[Int]{
+        guard count>0 else{return []}
+        let top=scores.prefix(count).max() ?? 0
+        return (0..<count).filter{scores[$0]==top}
+    }
+    static func originalOrder(_ local:[Int],active:[Int])->[Int]{
+        local.compactMap{active.indices.contains($0) ? active[$0]:nil}
+    }
     static func arenaSpawns(_ count:Int)->[CGPoint] {
         switch count {
         case 2: return [CGPoint(x:-58,y:0),CGPoint(x:58,y:0)]

@@ -43,6 +43,7 @@ final class PlayScene: ArenaScene {
     private var laserStart=0.0,laserAngle:CGFloat=0,laserOffset:CGFloat=0
     private let field = CGRect(x:-270,y:-125,width:540,height:250)
     private var participants:Int { min(4,humans+bots) }
+    private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament? = nil) {
         self.game = game;self.humans = humans;self.bots = bots;self.tournament = tournament
         super.init(size:size,controller:controller)
@@ -93,14 +94,14 @@ final class PlayScene: ArenaScene {
             positions=(0..<4).map{mazePoint(mazeRoute[min($0,mazeRoute.count-1)])}
         } else {positions = [CGPoint(x:-190,y:-65),CGPoint(x:190,y:65),CGPoint(x:-190,y:65),CGPoint(x:190,y:-65)]}
         for i in 0..<participants {
-            let icon = ArenaArt.avatar(i,mode:game)
+            let icon = ArenaArt.avatar(original(i),mode:game)
             icon.position = positions[i];icon.zPosition = 4;addChild(icon)
             fighters.append(Fighter(node:icon,human:i<humans,target:CGPoint(x:0,y:0)))
             if i<humans && game != 23 && game != 24 {
                 let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)]
                 let radius=44*CGFloat(Store.shared.joystickScale)
-                let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[i].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[i].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
-                let dot = SKShapeNode(circleOfRadius:radius*0.27);dot.fillColor = SKColor.players[i];dot.strokeColor = .white;dot.name="knob\(i)";stick.addChild(dot)
+                let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[original(i)].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[original(i)].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
+                let dot = SKShapeNode(circleOfRadius:radius*0.27);dot.fillColor = SKColor.players[original(i)];dot.strokeColor = .white;dot.name="knob\(i)";stick.addChild(dot)
             }
         }
     }
@@ -229,7 +230,7 @@ final class PlayScene: ArenaScene {
         }
         if [0,4,10,14,18,21,29].contains(game) {
             let vector = fighters[id].input.dx == 0 && fighters[id].input.dy == 0 ? unit(from:fighters[id].node.position,to:fighters[(id+1)%participants].node.position):fighters[id].input
-            let projectile = SKShapeNode(circleOfRadius:game==14 ? 4:6);projectile.fillColor = SKColor.players[id];projectile.strokeColor = .white;projectile.position = fighters[id].node.position;projectile.name = "shot\(id)";projectile.userData = NSMutableDictionary(dictionary:["vx":vector.dx*CGFloat(game==14 ? 225:300),"vy":vector.dy*CGFloat(game==14 ? 225:300)]);addChild(projectile);objects.append(projectile);fighters[id].cooldown = game==14 ? 0.65:0.42
+            let projectile = SKShapeNode(circleOfRadius:game==14 ? 4:6);projectile.fillColor = SKColor.players[original(id)];projectile.strokeColor = .white;projectile.position = fighters[id].node.position;projectile.name = "shot\(id)";projectile.userData = NSMutableDictionary(dictionary:["vx":vector.dx*CGFloat(game==14 ? 225:300),"vy":vector.dy*CGFloat(game==14 ? 225:300)]);addChild(projectile);objects.append(projectile);fighters[id].cooldown = game==14 ? 0.65:0.42
         } else {fighters[id].velocity.dx += fighters[id].input.dx*110;fighters[id].velocity.dy += fighters[id].input.dy*110;fighters[id].cooldown = 0.35}
     }
     private func reaction(_ id:Int){if elapsed>=signal && phase==0 {fighters[id].score+=2;phase = 1;signal = elapsed+Double.random(in:1.3...3)} else {fighters[id].score-=1}}
@@ -324,7 +325,7 @@ final class PlayScene: ArenaScene {
         if game==3 || game==6 || game==7 {pushArena(dt)}
         mechanics(dt)
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha = 0.25}}
-        hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["🔴","🔵","🟢","🟡"][$0.offset]): \($0.element.score)"}.joined(separator:"     ")
+        hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
         if game==24 {hud?.text = elapsed<signal ? "Запоминай: \(memoryPattern.map{["⬅️","➡️","⬆️","⬇️"][$0]}.joined())" : "Повтори джойстиком и кнопкой ●: \(memoryPattern.count) шагов"}
         if game==31 {hud?.text = elapsed<signal ? "Жди зелёный..." : "🟢 НАЖМИ!"}
         if humans==1 && bots>0 && !fighters[0].alive {endGame();return}
@@ -533,15 +534,15 @@ final class PlayScene: ArenaScene {
         if !fighters[$0].alive && !fighters[$1].alive, let a=placements.firstIndex(of:$0),let b=placements.firstIndex(of:$1){return a<b}
         return fighters[$0].score == fighters[$1].score ? fighters[$0].health>fighters[$1].health : fighters[$0].score>fighters[$1].score
     }
-        if draw {Store.shared.recordDraw()} else {Store.shared.record(order[0])}
+        if draw {Store.shared.recordDraw()} else {Store.shared.record(original(order[0]))}
         if let tournament = tournament {
             tournament.award(order,draw:draw)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
-            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
+            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:tournament.lastOrder))
             return
         }
         let shade = SKShapeNode(rectOf:CGSize(width:620,height:315),cornerRadius:26);shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition = 30;addChild(shade)
-        let title = label(draw ? "НИЧЬЯ" : "🏆  ПОБЕДИЛ \(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][order[0]])",at:CGPoint(x:0,y:116),size:25,color:SKColor.players[order[0]]);title.zPosition = 31
+        let title = label(draw ? "НИЧЬЯ" : "ПОБЕДИЛ \(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][original(order[0])])",at:CGPoint(x:0,y:116),size:25,color:SKColor.players[original(order[0])]);title.zPosition = 31
         for (rank,id) in order.enumerated(){let line = label("\(rank+1). \(["Красный","Синий","Зелёный","Жёлтый"][id]) — \(fighters[id].score)",at:CGPoint(x:0,y:75-CGFloat(rank)*26),size:16);line.zPosition = 31}
         menuButton("ИГРАТЬ СНОВА",at:CGPoint(x:-195,y:-117)){[weak self] in guard let self = self else{return};self.controller?.startGame(self.game,humans:self.humans,bots:self.bots)}
         menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let next = (self.game+1)%MiniGame.all.count;self.controller?.startGame(next,humans:self.humans,bots:self.bots)}

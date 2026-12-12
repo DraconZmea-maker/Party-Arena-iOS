@@ -12,6 +12,7 @@ final class CourseScene: ArenaScene {
     private var done=false
     private var activeSticks:[ObjectIdentifier:Int]=[:]
     private var count:Int {humans+bots}
+    private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?,track:Int=0){
         self.game=game;self.humans=humans;self.bots=bots;self.tournament=tournament;self.track=track
         super.init(size:size,controller:controller)
@@ -27,7 +28,7 @@ final class CourseScene: ArenaScene {
             [CGPoint(x:-212,y:-79),CGPoint(x:-212,y:-58),CGPoint(x:-212,y:-37),CGPoint(x:-212,y:-16)] :
             [CGPoint(x:-240,y:-70),CGPoint(x:-228,y:-65),CGPoint(x:-216,y:-70),CGPoint(x:-204,y:-65)]
         for id in 0..<count {
-            let model=ArenaArt.avatar(id,mode:game)
+            let model=ArenaArt.avatar(original(id),mode:game)
             model.position=starts[id];model.zPosition=5;addChild(model);cars.append(model)
             velocity.append(.zero);steering.append(.zero);nextGate.append(1);laps.append(0)
             checkpoints.append(-240);jump.append(0);finished.append(false)
@@ -35,8 +36,8 @@ final class CourseScene: ArenaScene {
         for id in 0..<humans {
             let center=corner(id),radius=44*CGFloat(Store.shared.joystickScale)
             let stick=SKShapeNode(circleOfRadius:radius)
-            stick.fillColor=SKColor.players[id].withAlphaComponent(0.22)
-            stick.strokeColor=SKColor.players[id];stick.position=center;stick.name="stick\(id)"
+            stick.fillColor=SKColor.players[original(id)].withAlphaComponent(0.22)
+            stick.strokeColor=SKColor.players[original(id)];stick.position=center;stick.name="stick\(id)"
             stick.zPosition=12;addChild(stick)
         }
     }
@@ -205,11 +206,11 @@ final class CourseScene: ArenaScene {
             return game==2 ? laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1] :
                 cars[$0].position.x>cars[$1].position.x
         }
-        Store.shared.record(order[0])
+        Store.shared.record(original(order[0]))
         if let tournament=tournament {
             tournament.award(order)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
-            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
+            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:tournament.lastOrder))
         } else {
             let panel=SKShapeNode(rectOf:CGSize(width:460,height:230),cornerRadius:25)
             panel.fillColor = .black;panel.strokeColor = .systemYellow;panel.zPosition=20;addChild(panel)

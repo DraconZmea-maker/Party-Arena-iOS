@@ -270,19 +270,26 @@ final class Tournament {
     var round = 0, scores = [Int](repeating:0,count:4)
     var lastAwards = [Int](repeating:0,count:4)
     var lastDraw = false
-    init(games:[Int],humans:Int,bots:Int){self.games = games;self.humans = humans;self.bots = bots}
+    private(set) var activeIDs:[Int]
+    private(set) var lastOrder:[Int]=[]
+    var activeHumans:Int{activeIDs.filter{$0<humans}.count}
+    var activeBots:Int{activeIDs.count-activeHumans}
+    init(games:[Int],humans:Int,bots:Int){self.games = games;self.humans = humans;self.bots = bots;activeIDs=Array(0..<(humans+bots))}
     func award(_ order:[Int],draw:Bool=false) {
         lastDraw=draw
         lastAwards = [Int](repeating:0,count:4)
-        for (rank,id) in order.enumerated() where id<4 && !draw {
-            let awards = order.count==2 ? [2,0] : order.count==3 ? [3,2,0] : [3,2,1,0]
+        lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
+        for (rank,id) in lastOrder.enumerated() where id<4 && !draw {
+            let awards = ArenaRules.awards(lastOrder.count)
             let points = awards[rank]
             lastAwards[id] = points; scores[id] += points
         }
         round += 1
-        if round == games.count && scores.prefix(order.count).filter({ $0 == scores.prefix(order.count).max() }).count > 1 {
+        let leaders=ArenaRules.leaders(scores,count:humans+bots)
+        if round == games.count && leaders.count > 1 {
             let unused=MiniGame.all.indices.filter{!games.contains($0)}
             games.append((unused.isEmpty ? Array(MiniGame.all.indices):unused).randomElement()!)
+            activeIDs=leaders.sorted{($0<humans) && !($1<humans)}
         }
     }
 }
@@ -302,7 +309,10 @@ final class TournamentResultScene: ArenaScene {
         }
         let complete = tournament.round >= tournament.games.count
         label(complete ? "ПОБЕДИТЕЛЬ ТУРНИРА" : "РАУНД \(tournament.round)/\(tournament.games.count)",at:CGPoint(x:0,y:156),size:25,color:.systemYellow)
-        let standings=order.sorted{tournament.scores[$0]==tournament.scores[$1] ? order.firstIndex(of:$0)!<order.firstIndex(of:$1)! : tournament.scores[$0]>tournament.scores[$1]}
+        let standings=Array(0..<(tournament.humans+tournament.bots)).sorted{
+            tournament.scores[$0]==tournament.scores[$1] ?
+                (order.firstIndex(of:$0) ?? 99)<(order.firstIndex(of:$1) ?? 99):tournament.scores[$0]>tournament.scores[$1]
+        }
         let cup=SKShapeNode(path:cupPath())
         cup.fillColor = .systemYellow;cup.strokeColor = .white;cup.lineWidth=4;cup.position=CGPoint(x:0,y:2)
         cup.zPosition=4;addChild(cup)
@@ -345,7 +355,7 @@ final class TournamentResultScene: ArenaScene {
             run(.sequence([.wait(forDuration:4.2),.run{[weak self] in
                 guard let self=self,self.scene?.view != nil else{return}
                 let game=self.tournament.games[self.tournament.round]
-                self.controller?.startGame(game,humans:self.tournament.humans,bots:self.tournament.bots,tournament:self.tournament)
+                self.controller?.startGame(game,humans:self.tournament.activeHumans,bots:self.tournament.activeBots,tournament:self.tournament)
             }]))
         } else {
             for i in 0..<55 {

@@ -31,4 +31,8 @@ for _ in 0..<100 {
     }
     checks+=1
 }
+precondition(ArenaRules.awards(2)==[2,0] && ArenaRules.awards(3)==[3,2,0] && ArenaRules.awards(4)==[3,2,1,0])
+precondition(ArenaRules.leaders([9,7,9,3],count:4)==[0,2])
+precondition(ArenaRules.originalOrder([1,0],active:[0,2])==[2,0])
+checks+=5
 print("PASS: \(checks) randomized rule checks, including 100 spawn trials per arena")

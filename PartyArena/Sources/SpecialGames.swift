@@ -4,6 +4,7 @@ import SpriteKit
 final class SpecialGameScene: ArenaScene {
     let game:Int, humans:Int, bots:Int, tournament:Tournament?
     private var count:Int {humans+bots}
+    private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
     private var scores = [Int](repeating:0,count:4)
     private var alive = [Bool](repeating:true,count:4)
     private var submitted = [Bool](repeating:false,count:4)
@@ -51,7 +52,7 @@ final class SpecialGameScene: ArenaScene {
         if game==38 {startBees()}
     }
     private func heading(_ message:String){info?.text=message}
-    private func player(_ id:Int)->String{["Красный","Синий","Зелёный","Жёлтый"][id]+(id>=humans ? " бот":" игрок")}
+    private func player(_ id:Int)->String{["Красный","Синий","Зелёный","Жёлтый"][original(id)]+(id>=humans ? " бот":" игрок")}
     private func clear(_ prefix:String){
         for child in children where child.name?.hasPrefix(prefix)==true {child.removeFromParent()}
     }
@@ -129,11 +130,11 @@ final class SpecialGameScene: ArenaScene {
         for id in 0..<humans {
             let rect=targetRects[id],center=CGPoint(x:rect.midX,y:rect.midY)
             let box=SKShapeNode(rectOf:rect.size,cornerRadius:16)
-            box.fillColor=SKColor.players[id].withAlphaComponent(0.13)
-            box.strokeColor=SKColor.players[id];box.position=center;box.name="targetBox\(id)";addChild(box)
+            box.fillColor=SKColor.players[original(id)].withAlphaComponent(0.13)
+            box.strokeColor=SKColor.players[original(id)];box.position=center;box.name="targetBox\(id)";addChild(box)
             spawnTarget(id)
             let score=symbol("\(player(id)): \(scores[id])",center.x,rect.maxY-21,16,"targetScore\(id)")
-            score.fontColor=SKColor.players[id]
+            score.fontColor=SKColor.players[original(id)]
         }
         clockLabel=label("30.0 с",at:CGPoint(x:0,y:103),size:24,color:.systemYellow,name:"targetClock")
         heading("Нажимай на мишени своего цвета")
@@ -147,7 +148,7 @@ final class SpecialGameScene: ArenaScene {
     }
     private func spawnTarget(_ id:Int){
         let area=targetRects[id].insetBy(dx:33,dy:31)
-        let bull=SKShapeNode(circleOfRadius:22);bull.fillColor=SKColor.players[id];bull.strokeColor = .white;bull.lineWidth=5
+        let bull=SKShapeNode(circleOfRadius:22);bull.fillColor=SKColor.players[original(id)];bull.strokeColor = .white;bull.lineWidth=5
         bull.position=CGPoint(x:CGFloat.random(in:area.minX...area.maxX),y:CGFloat.random(in:area.minY...area.maxY))
         bull.name="target\(id)";bull.zPosition=5;addChild(bull)
         let center=SKShapeNode(circleOfRadius:7);center.fillColor = .white;center.strokeColor = .clear;bull.addChild(center)
@@ -156,7 +157,7 @@ final class SpecialGameScene: ArenaScene {
         let dial=SKShapeNode(circleOfRadius:37);dial.fillColor = .systemIndigo;dial.strokeColor = .white
         dial.position=CGPoint(x:0,y:15);addChild(dial)
         heading(String(format:"Запомните время: %.2f с",targetSeconds))
-        for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[id]){[weak self] in self?.stopTimer(id)}}
+        for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[original(id)]){[weak self] in self?.stopTimer(id)}}
     }
     private func stopTimer(_ id:Int){
         guard !submitted[id] else{return}
@@ -241,7 +242,7 @@ final class SpecialGameScene: ArenaScene {
         for position in 0..<6 {
             let identity=cups[position]
             let disk=SKShapeNode(circleOfRadius:31)
-            disk.fillColor=phase==0 && identity<count ? SKColor.players[identity]:.systemIndigo
+            disk.fillColor=phase==0 && identity<count ? SKColor.players[original(identity)]:.systemIndigo
             disk.strokeColor = .white;disk.lineWidth=3
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
             disk.name="cup\(position)";addChild(disk)
@@ -326,7 +327,7 @@ final class SpecialGameScene: ArenaScene {
                 guard let id=(0..<humans).first(where:{targetRects[$0].contains(point)}),name=="target\(id)" else{continue}
                 scores[id]+=1
                 if let old=childNode(withName:"target\(id)") {
-                    let burst=SKShapeNode(circleOfRadius:22);burst.position=old.position;burst.strokeColor=SKColor.players[id]
+                    let burst=SKShapeNode(circleOfRadius:22);burst.position=old.position;burst.strokeColor=SKColor.players[original(id)]
                     burst.lineWidth=4;burst.fillColor = .clear;addChild(burst)
                     burst.run(.sequence([.group([.scale(to:2.1,duration:0.22),.fadeOut(withDuration:0.22)]),.removeFromParent()]))
                     old.removeFromParent()
@@ -410,11 +411,11 @@ final class SpecialGameScene: ArenaScene {
             if alive[$0] != alive[$1] {return alive[$0]}
             return scores[$0] == scores[$1] ? $0<$1:scores[$0]>scores[$1]
         }
-        Store.shared.record(order[0])
+        Store.shared.record(original(order[0]))
         if let tournament=tournament {
             tournament.award(order)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
-            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:order))
+            controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:tournament.lastOrder))
         } else {
             let shade=SKShapeNode(rectOf:CGSize(width:580,height:290),cornerRadius:25)
             shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition=30;addChild(shade)

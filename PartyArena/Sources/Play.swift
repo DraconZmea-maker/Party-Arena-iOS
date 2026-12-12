@@ -13,6 +13,10 @@ private struct Fighter {
     var human: Bool
     var target = CGPoint.zero
 }
+private struct LaserHazard {
+    let angle:CGFloat,offset:CGFloat,drift:CGFloat,born:Double
+    let node:SKShapeNode
+}
 
 final class PlayScene: ArenaScene {
     let game:Int, humans:Int, bots:Int
@@ -27,6 +31,8 @@ final class PlayScene: ArenaScene {
     private var botLastPosition=Array(repeating:CGPoint.zero,count:4)
     private var botEscapeUntil=Array(repeating:0.0,count:4)
     private var botEscapeTarget=Array(repeating:CGPoint.zero,count:4)
+    private var botAim=Array(repeating:CGVector(dx:1,dy:0),count:4)
+    private var botNextShot=Array(repeating:0.0,count:4)
     private var clock = 0.0, elapsed = 0.0, previous = 0.0, spawn = 0.0, hazard = 0.0
     private var started = false, finished = false, pausedGame = false
     private var holder = 0, signal = 0.0, memoryIndex = 0
@@ -56,7 +62,8 @@ final class PlayScene: ArenaScene {
     private var mazeRoute:[Int] = []
     private var mazeDistances:[Int]=[]
     private let mazeColumns = 21, mazeRows = 9
-    private var laserStart=0.0,laserAngle:CGFloat=0,laserOffset:CGFloat=0
+    private var laserBeams:[LaserHazard]=[]
+    private var nextLaserWave=1.8
     private var field:CGRect {game==12 ? CGRect(x:-375,y:-151,width:750,height:302):CGRect(x:-270,y:-125,width:540,height:250)}
     private var participants:Int { min(4,humans+bots) }
     private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
@@ -127,7 +134,9 @@ final class PlayScene: ArenaScene {
     }
     private func setupPlayers(){
         let positions:[CGPoint]
-        if game==3 || game==6 {
+        if game==29 {
+            positions=ArenaRules.battleSpawns(participants)
+        } else if game==3 || game==6 {
             positions = ArenaRules.arenaSpawns(participants)
         } else if game==12 {
             positions=(0..<4).map{mazePoint(mazeRoute[min($0,mazeRoute.count-1)])}
@@ -173,6 +182,9 @@ final class PlayScene: ArenaScene {
         if game==24 {drawMemoryPads()}
         if game==15 {for i in 0..<5 {spawnItem(at:CGPoint(x:CGFloat(i)*96-192,y:CGFloat(i%2)*110-55),kind:"▣",value:0)}}
         if game==29 {hazard = 115}
+        if game==10 || game==21 {
+            for id in humans..<participants {botNextShot[id]=Double.random(in:0.4...0.9)}
+        }
         if game==30 {resetTeeth()}
         if game==31 {signal = Double.random(in:1.5...4)}
         if game==32 {
@@ -336,7 +348,12 @@ final class PlayScene: ArenaScene {
             return
         }
         if [0,4,10,14,18,21,29].contains(game) {
-            let vector = fighters[id].input.dx == 0 && fighters[id].input.dy == 0 ? unit(from:fighters[id].node.position,to:fighters[(id+1)%participants].node.position):fighters[id].input
+            let vector:CGVector
+            if !fighters[id].human && (game==10 || game==21) {vector=botAim[id]}
+            else if fighters[id].input.dx == 0 && fighters[id].input.dy == 0 {
+                let target=fighters.indices.first{$0 != id && fighters[$0].alive} ?? id
+                vector=unit(from:fighters[id].node.position,to:fighters[target].node.position)
+            } else {vector=fighters[id].input}
             let projectile = SKShapeNode(circleOfRadius:game==14 ? 4:6);projectile.fillColor = SKColor.players[original(id)];projectile.strokeColor = .white;projectile.position = fighters[id].node.position;projectile.name = "shot\(id)";projectile.userData = NSMutableDictionary(dictionary:["vx":vector.dx*CGFloat(game==14 ? 225:300),"vy":vector.dy*CGFloat(game==14 ? 225:300)]);addChild(projectile);objects.append(projectile);fighters[id].cooldown = game==14 ? 0.65:0.42
         } else {fighters[id].velocity.dx += fighters[id].input.dx*110;fighters[id].velocity.dy += fighters[id].input.dy*110;fighters[id].cooldown = 0.35}
     }
@@ -410,7 +427,7 @@ final class PlayScene: ArenaScene {
             potatoPauseRemaining=max(0,potatoPauseRemaining-dt)
             hud?.text=String(format:"ВЗРЫВ • продолжение через %.1f с",potatoPauseRemaining)
             if potatoPauseRemaining<=0 {
-                if potatoWinnerPending {endGame()}
+                if potatoWinnerPending {endGame(skipVictoryDelay:true)}
                 else {
                     holder=fighters.indices.filter{fighters[$0].alive}.randomElement() ?? 0
                     hazard=8;potatoLock=0.8;showDynamite()
@@ -539,7 +556,8 @@ final class PlayScene: ArenaScene {
         }
         else if [8,16,26,29].contains(game) {target = CGPoint(x:CGFloat.random(in:-70...70),y:CGFloat.random(in:-70...70))}
         else if let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
-        if [0,4,10,14,18,21,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
+        if [0,4,14,18,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
+        if game==10 || game==21 {target=battleBotTarget(id,defaultTarget:target)}
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}
         if game==7 {
             let others=fighters.indices.filter{$0 != id && fighters[$0].alive}
@@ -548,11 +566,10 @@ final class PlayScene: ArenaScene {
         }
         if game==8 {
             let p=fighters[id].node.position
-            let proximity=abs(p.x*cos(laserAngle)+p.y*sin(laserAngle)-laserOffset)
-            if proximity<40 {
-                target=CGPoint(x:p.x+cos(laserAngle)*(p.x*cos(laserAngle)+p.y*sin(laserAngle)>laserOffset ? 80:-80),
-                               y:p.y+sin(laserAngle)*(p.x*cos(laserAngle)+p.y*sin(laserAngle)>laserOffset ? 80:-80))
-                if elapsed-laserStart>1 && proximity<25 {fire(id)}
+            if let hazard=laserBeams.min(by:{laserDistance($0,at:p)<laserDistance($1,at:p)}),laserDistance(hazard,at:p)<54 {
+                let projected=hazard.offset+hazard.drift*CGFloat(min(1.7,max(1,elapsed-hazard.born)))
+                let side:CGFloat=p.x*cos(hazard.angle)+p.y*sin(hazard.angle)>projected ? 1:-1
+                target=CGPoint(x:p.x+cos(hazard.angle)*side*82,y:p.y+sin(hazard.angle)*side*82)
             }
         }
         if distance(fighters[id].node.position,botLastPosition[id])<5 {botStuck[id]+=0.25}
@@ -571,6 +588,37 @@ final class PlayScene: ArenaScene {
             memoryTap(id,Double.random(in:0...1)<accuracy ? correct:Int.random(in:0..<4))
         }
         if game==28 && Double.random(in:0...1)<0.12 {fire(id)}
+    }
+    private func battleBotTarget(_ id:Int,defaultTarget:CGPoint)->CGPoint {
+        let p=fighters[id].node.position
+        guard let enemy=fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,p)<distance(fighters[$1].node.position,p)}) else{return defaultTarget}
+        let enemyPoint=fighters[enemy].node.position
+        let distanceToEnemy=distance(p,enemyPoint)
+        let lead=min(CGFloat(0.28),distanceToEnemy/900)
+        let predicted=CGPoint(x:enemyPoint.x+fighters[enemy].velocity.dx*lead,y:enemyPoint.y+fighters[enemy].velocity.dy*lead)
+        let error:CGFloat=[0.18,0.1,0.045][Store.shared.difficulty%3]
+        botAim[id]=ArenaRules.projectileDirection(from:p,to:enemyPoint,velocity:fighters[enemy].velocity,lead:lead,error:CGFloat.random(in:-error...error))
+        let angle=atan2(botAim[id].dy,botAim[id].dx)
+        if game==10 {fighters[id].node.zRotation=angle}
+        else {fighters[id].node.xScale=cos(angle)<0 ? -1:1}
+        if elapsed>=botNextShot[id] && fighters[id].cooldown<=0 && distanceToEnemy<380 {
+            fire(id)
+            botNextShot[id]=elapsed+Double.random(in:ArenaRules.botShotInterval())
+        }
+        for shot in objects where shot.name?.hasPrefix("shot")==true {
+            let owner=Int(shot.name?.dropFirst(4) ?? "") ?? id
+            if owner==id {continue}
+            let vx=shot.userData?["vx"] as? CGFloat ?? 0,vy=shot.userData?["vy"] as? CGFloat ?? 0
+            let length=max(1,vx*vx+vy*vy)
+            let dx=p.x-shot.position.x,dy=p.y-shot.position.y
+            let time=(dx*vx+dy*vy)/length
+            if time>0 && time<0.55 && hypot(dx-vx*time,dy-vy*time)<31 {
+                let side:CGFloat=(-vy*dx+vx*dy)>=0 ? 1:-1
+                let dodge=CGPoint(x:p.x-vy*side*0.3,y:p.y+vx*side*0.3)
+                return CGPoint(x:max(-235,min(235,dodge.x)),y:max(-94,min(94,dodge.y)))
+            }
+        }
+        return CGPoint(x:predicted.x-botAim[id].dx*65,y:predicted.y-botAim[id].dy*65)
     }
     private func mechanics(_ dt:Double){
         switch game {
@@ -726,7 +774,11 @@ final class PlayScene: ArenaScene {
             potatoNode?.removeFromParent();potatoNode=nil
             eliminate(holder)
             potatoWinnerPending=fighters.filter{$0.alive}.count<=1 || (humans==1 && bots>0 && !fighters[0].alive)
-            potatoPauseRemaining=3.0
+            potatoPauseRemaining=ArenaRules.victoryDelay
+            if potatoWinnerPending {
+                let remaining=fighters.indices.filter{fighters[$0].alive}
+                showVictory(at:remaining.map{fighters[$0].node.position},draw:remaining.isEmpty)
+            }
         }
     }
     private func showDynamite(){
@@ -740,27 +792,46 @@ final class PlayScene: ArenaScene {
         fighters[holder].node.addChild(stick);potatoNode=stick
     }
     private func lasers(_ dt:Double){
-        let period=max(1.7,3.1-elapsed/60)
-        if elapsed-laserStart>=period {
-            laserStart=elapsed
-            laserAngle=[CGFloat.zero,.pi/2,.pi/4,-.pi/4].randomElement()!
-            laserOffset=CGFloat.random(in:-75...75)
-        }
-        let age=elapsed-laserStart,active=age>=1 && age<1.58
-        childNode(withName:"laser")?.removeFromParent()
-        let beam=SKShapeNode(rectOf:CGSize(width:active ? 370:390,height:active ? 9:3),cornerRadius:2)
-        beam.fillColor=active ? .systemRed:.red.withAlphaComponent(0.25)
-        beam.strokeColor=active ? .yellow:.clear;beam.lineWidth=active ? 2:0
-        beam.position=CGPoint(x:cos(laserAngle)*laserOffset,y:sin(laserAngle)*laserOffset)
-        beam.zRotation=laserAngle + .pi / 2;beam.name="laser";beam.zPosition=3;addChild(beam)
-        if active {
-            for i in fighters.indices where fighters[i].alive && fighters[i].cooldown<=0 {
-                let p=fighters[i].node.position
-                let normal=abs(p.x*cos(laserAngle)+p.y*sin(laserAngle)-laserOffset)
-                let along=abs(-p.x*sin(laserAngle)+p.y*cos(laserAngle))
-                if normal<14 && along<185 {damage(i,1)}
+        if elapsed>=nextLaserWave {
+            let count=ArenaRules.laserCount(elapsed),speed=ArenaRules.laserSpeed(elapsed)
+            nextLaserWave=elapsed+max(1.7,3.25-Double(count-1)*0.36)
+            for index in 0..<count {
+                let angle:CGFloat=index%2==0 ? 0:.pi/2
+                let sign:CGFloat=(index+(Int(elapsed)/5))%2==0 ? 1:-1
+                let offset=sign*CGFloat(68+(index/2)*24)
+                let drift=CGFloat.random(in:-15...15)*speed
+                let beam=SKShapeNode(rectOf:CGSize(width:710,height:10),cornerRadius:3)
+                beam.fillColor = .systemRed;beam.strokeColor = .yellow;beam.lineWidth=2
+                beam.alpha=0.23;beam.zRotation=angle + .pi/2;beam.zPosition=3
+                addChild(beam)
+                laserBeams.append(LaserHazard(angle:angle,offset:offset,drift:drift,born:elapsed,node:beam))
             }
         }
+        for beam in laserBeams {
+            let age=elapsed-beam.born
+            if age>=1.75 {beam.node.removeFromParent();continue}
+            let position=beam.offset+beam.drift*CGFloat(age)
+            beam.node.position=CGPoint(x:cos(beam.angle)*position,y:sin(beam.angle)*position)
+            beam.node.alpha=age>=1 ? 1:0.23
+            beam.node.lineWidth=age>=1 ? 4:1
+            if age>=1 {
+                for id in fighters.indices where fighters[id].alive {
+                    let p=fighters[id].node.position
+                    if ArenaRules.laserHit(p,angle:beam.angle,offset:position) {
+                        let flash=SKShapeNode(circleOfRadius:18);flash.position=p;flash.zPosition=15
+                        flash.fillColor = .systemRed;flash.strokeColor = .yellow;addChild(flash)
+                        flash.run(.sequence([.scale(to:1.8,duration:0.15),.fadeOut(withDuration:0.18),.removeFromParent()]))
+                        eliminate(id)
+                    }
+                }
+            }
+        }
+        laserBeams.removeAll{$0.node.parent == nil}
+    }
+    private func laserDistance(_ beam:LaserHazard,at point:CGPoint)->CGFloat {
+        let age=max(1,min(1.7,elapsed-beam.born))
+        let predicted=beam.offset+beam.drift*CGFloat(age)
+        return abs(point.x*cos(beam.angle)+point.y*sin(beam.angle)-predicted)
     }
     private func fishing(_ dt:Double){if spawn>1 {spawn = 0;spawnItem(kind:"fish",value:Int.random(in:1...3))};for item in objects where item.name?.hasPrefix("item")==true {item.position.x+=CGFloat(sin(elapsed))*CGFloat(dt)*30};pickups()}
     private func maze(_ dt:Double){
@@ -799,7 +870,7 @@ final class PlayScene: ArenaScene {
     private func chase(_ dt:Double){if participants<2{return};for i in 1..<participants where fighters[i].alive && distance(fighters[0].node.position,fighters[i].node.position)<32 {fighters[0].score+=1;fighters[i].score-=1;fighters[i].node.position = CGPoint(x:CGFloat.random(in:-190...190),y:CGFloat.random(in:-75...75))};if elapsed.truncatingRemainder(dividingBy:8)<dt {fighters[0].score-=1}}
     private func eliminate(_ id:Int){guard fighters[id].alive else{return};fighters[id].alive=false;fighters[id].health=0;fighters[id].velocity = .zero;placements.insert(id,at:0);fighters[id].node.run(.fadeAlpha(to:0.25,duration:0.25));if game==5 {for segment in snakeBodies[id]{segment.run(.fadeAlpha(to:0.25,duration:0.35))}}}
     private func damage(_ id:Int,_ amount:Int){guard fighters[id].alive && fighters[id].cooldown <= 0 else{return};fighters[id].health-=amount;fighters[id].cooldown = 0.7;fighters[id].node.run(.sequence([.fadeAlpha(to:0.3,duration:0.1),.fadeAlpha(to:1,duration:0.1)]));if fighters[id].health<=0 {eliminate(id);for j in fighters.indices where j != id && fighters[j].alive {fighters[j].score+=1}}}
-    private func endGame(){guard !finished else{return};finished = true
+    private func endGame(skipVictoryDelay:Bool=false){guard !finished else{return};finished = true
         if game==12 {
             for id in fighters.indices where fighters[id].score<10000 {
                 let p=fighters[id].node.position
@@ -820,8 +891,11 @@ final class PlayScene: ArenaScene {
         return fighters[$0].score == fighters[$1].score ? fighters[$0].health>fighters[$1].health : fighters[$0].score>fighters[$1].score
     }
         let winning=game==1 ? fighters.indices.filter{soccerTeam($0)==soccerTeam(order[0])}:[order[0]]
-        presentVictory(at:draw ? []:winning.map{fighters[$0].node.position},draw:draw){[weak self] in
-            self?.showEndResult(order:order,draw:draw,winning:winning)
+        if skipVictoryDelay {showEndResult(order:order,draw:draw,winning:winning)}
+        else {
+            presentVictory(at:draw ? []:winning.map{fighters[$0].node.position},draw:draw){[weak self] in
+                self?.showEndResult(order:order,draw:draw,winning:winning)
+            }
         }
     }
     private func showEndResult(order:[Int],draw:Bool,winning:[Int]){

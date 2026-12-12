@@ -2,6 +2,8 @@ import Foundation
 import CoreGraphics
 
 var checks=0
+precondition(ArenaRules.victoryDelay==3)
+checks+=1
 precondition((0..<4).map(ArenaRules.soccerTeam)==[0,1,1,0])
 precondition(ArenaRules.scorelessDraw([0,0,0,0],living:4,timedOut:true))
 precondition(!ArenaRules.scorelessDraw([0,0],living:1,timedOut:true))
@@ -26,6 +28,27 @@ for game in [3,6] {
         }
     }
 }
+for _ in 0..<100 {
+    for count in 2...4 {
+        let positions=ArenaRules.battleSpawns(count)
+        precondition(positions.count==count)
+        for i in positions.indices {
+            precondition(hypot(positions[i].x,positions[i].y)<85)
+            for j in positions.indices where j>i {
+                precondition(hypot(positions[i].x-positions[j].x,positions[i].y-positions[j].y)>35)
+            }
+        }
+        checks+=1
+    }
+}
+precondition([0,10,20,30,40,60].map{ArenaRules.laserCount(Double($0))}==[1,2,3,4,5,5])
+precondition(ArenaRules.laserSpeed(40)==2)
+precondition(ArenaRules.laserHit(CGPoint(x:10,y:0),angle:0,offset:10))
+precondition(!ArenaRules.laserHit(CGPoint(x:40,y:0),angle:0,offset:10))
+let aim=ArenaRules.projectileDirection(from:.zero,to:CGPoint(x:100,y:0),velocity:.zero,lead:0,error:0)
+precondition(aim.dx>0.999 && abs(aim.dy)<0.001)
+precondition(ArenaRules.botShotInterval().lowerBound>0.42)
+checks+=6
 for _ in 0..<100 {
     let maze=MazeLayout(columns:21,rows:9)
     precondition(maze.passages.count==188 && maze.route.first==0 && maze.route.last==188)

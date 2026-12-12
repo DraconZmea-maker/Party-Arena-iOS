@@ -44,7 +44,7 @@ class ArenaScene: SKScene {
             star.run(.repeatForever(.sequence([.fadeAlpha(to:0.1,duration:1.2),.fadeAlpha(to:0.8,duration:1.2)])))
         }
     }
-    func presentVictory(at positions:[CGPoint],draw:Bool,completion:@escaping()->Void){
+    func showVictory(at positions:[CGPoint],draw:Bool){
         let points=draw ? [CGPoint(x:0,y:0)]:positions
         for point in points {
             let title=label(draw ? "НИЧЬЯ":"WINNER!",at:CGPoint(x:point.x,y:min(130,point.y+43)),size:27,color:.systemYellow)
@@ -57,14 +57,17 @@ class ArenaScene: SKScene {
                 spark.run(.sequence([.group([.moveBy(x:cos(angle)*62,y:sin(angle)*40,duration:0.7),.fadeOut(withDuration:0.7)]),.removeFromParent()]))
             }
         }
-        run(.sequence([.wait(forDuration:4),.run(completion)]))
+    }
+    func presentVictory(at positions:[CGPoint],draw:Bool,completion:@escaping()->Void){
+        showVictory(at:positions,draw:draw)
+        run(.sequence([.wait(forDuration:ArenaRules.victoryDelay),.run(completion)]))
     }
 }
 
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.3 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.4 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }

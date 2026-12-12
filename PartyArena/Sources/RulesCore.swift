@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 
 enum ArenaRules {
+    static let victoryDelay:Double=3
     static func soccerTeam(_ color:Int)->Int {color==0 || color==3 ? 0:1}
     static func scorelessDraw(_ scores:[Int],living:Int,timedOut:Bool)->Bool {
         timedOut && living>1 && scores.allSatisfy{$0==0}
@@ -28,6 +29,26 @@ enum ArenaRules {
         default: return [CGPoint(x:-49,y:-49),CGPoint(x:49,y:49),CGPoint(x:-49,y:49),CGPoint(x:49,y:-49)]
         }
     }
+    static func battleSpawns(_ count:Int)->[CGPoint] {
+        switch count {
+        case 2:return [CGPoint(x:-58,y:0),CGPoint(x:58,y:0)]
+        case 3:return [CGPoint(x:-56,y:32),CGPoint(x:56,y:32),CGPoint(x:0,y:-57)]
+        default:return [CGPoint(x:-48,y:48),CGPoint(x:48,y:48),CGPoint(x:-48,y:-48),CGPoint(x:48,y:-48)]
+        }
+    }
+    static func laserCount(_ seconds:Double)->Int {min(5,max(1,Int(max(0,seconds)/10)+1))}
+    static func laserSpeed(_ seconds:Double)->CGFloat {CGFloat(1+0.25*Double(laserCount(seconds)-1))}
+    static func laserHit(_ point:CGPoint,angle:CGFloat,offset:CGFloat)->Bool {
+        let normal=abs(point.x*cos(angle)+point.y*sin(angle)-offset)
+        let along=abs(-point.x*sin(angle)+point.y*cos(angle))
+        return normal<15 && along<350
+    }
+    static func projectileDirection(from origin:CGPoint,to target:CGPoint,velocity:CGVector,lead:CGFloat,error:CGFloat)->CGVector {
+        let x=target.x+velocity.dx*lead-origin.x,y=target.y+velocity.dy*lead-origin.y
+        let angle=atan2(y,x)+error
+        return CGVector(dx:cos(angle),dy:sin(angle))
+    }
+    static func botShotInterval()->ClosedRange<Double> {0.62...1.15}
     static func tournamentGames(_ count:Int,from games:Range<Int>)->[Int]{Array(games.shuffled().prefix(count))}
     static func tournamentSlots(_ count:Int)->[CGRect]{
         let rows:[Int]

@@ -25,6 +25,8 @@ final class PlayScene: ArenaScene {
     private var teamGoals=[0,0]
     private var botStuck=[Double](repeating:0,count:4)
     private var botLastPosition=Array(repeating:CGPoint.zero,count:4)
+    private var botEscapeUntil=Array(repeating:0.0,count:4)
+    private var botEscapeTarget=Array(repeating:CGPoint.zero,count:4)
     private var clock = 0.0, elapsed = 0.0, previous = 0.0, spawn = 0.0, hazard = 0.0
     private var started = false, finished = false, pausedGame = false
     private var holder = 0, signal = 0.0, memoryIndex = 0
@@ -57,7 +59,7 @@ final class PlayScene: ArenaScene {
     private var field:CGRect {game==12 ? CGRect(x:-375,y:-151,width:750,height:302):CGRect(x:-270,y:-125,width:540,height:250)}
     private var participants:Int { min(4,humans+bots) }
     private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
-    private func soccerTeam(_ id:Int)->Int{original(id)==0 || original(id)==3 ? 0:1}
+    private func soccerTeam(_ id:Int)->Int{ArenaRules.soccerTeam(original(id))}
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament? = nil) {
         self.game = game;self.humans = humans;self.bots = bots;self.tournament = tournament
         super.init(size:size,controller:controller)
@@ -127,6 +129,8 @@ final class PlayScene: ArenaScene {
             positions = ArenaRules.arenaSpawns(participants)
         } else if game==12 {
             positions=(0..<4).map{mazePoint(mazeRoute[min($0,mazeRoute.count-1)])}
+        } else if game==1 {
+            positions=[CGPoint(x:-170,y:-45),CGPoint(x:170,y:-45),CGPoint(x:170,y:45),CGPoint(x:-170,y:45)]
         } else {positions = [CGPoint(x:-190,y:-65),CGPoint(x:190,y:65),CGPoint(x:-190,y:65),CGPoint(x:190,y:-65)]}
         for i in 0..<participants {
             let icon = ArenaArt.avatar(original(i),mode:game)
@@ -231,7 +235,18 @@ final class PlayScene: ArenaScene {
         turn = (turn+1)%participants
         hud?.text = "Ход: \(playerName(turn))"
     }
-    private func makeBall(_ radius:CGFloat,_ color:SKColor){let node = SKShapeNode(circleOfRadius:radius);node.fillColor = color;node.strokeColor = .white;node.lineWidth = 2;node.position = .zero;node.zPosition = 2;addChild(node);ball = node}
+    private func makeBall(_ radius:CGFloat,_ color:SKColor){
+        let node=SKShapeNode(circleOfRadius:radius);node.fillColor=color;node.strokeColor = .white;node.lineWidth=2
+        node.position = .zero;node.zPosition=2;addChild(node);ball=node
+        if game==1 {
+            let center=SKShapeNode(circleOfRadius:4);center.fillColor = .black;center.strokeColor = .clear;node.addChild(center)
+            for i in 0..<5 {
+                let angle=CGFloat(i)*(.pi*2/5)
+                let spot=SKShapeNode(circleOfRadius:2.1);spot.fillColor = .black;spot.strokeColor = .clear
+                spot.position=CGPoint(x:cos(angle)*8,y:sin(angle)*8);node.addChild(spot)
+            }
+        }
+    }
     private func mazeCell(_ x:Int,_ y:Int)->Int{y*mazeColumns+x}
     private func mazePoint(_ cell:Int)->CGPoint{CGPoint(x:CGFloat(cell%mazeColumns)*35-350,y:CGFloat(cell/mazeColumns)*34-136)}
     private func buildMaze(){
@@ -537,11 +552,12 @@ final class PlayScene: ArenaScene {
         }
         if distance(fighters[id].node.position,botLastPosition[id])<5 {botStuck[id]+=0.25}
         else {botStuck[id]=0;botLastPosition[id]=fighters[id].node.position}
-        if botStuck[id]>1.0 {
+        if botStuck[id]>1.0 && elapsed>=botEscapeUntil[id] {
             let p=fighters[id].node.position
-            target=CGPoint(x:p.x+CGFloat(id%2==0 ? -95:95),y:p.y+CGFloat(id%2==0 ? 65:-65))
-            if botStuck[id]>1.8 {botStuck[id]=0}
+            botEscapeTarget[id]=CGPoint(x:p.x+CGFloat(id%2==0 ? -95:95),y:p.y+CGFloat(id%2==0 ? 65:-65))
+            botEscapeUntil[id]=elapsed+0.9;botStuck[id]=0
         }
+        if elapsed<botEscapeUntil[id] {target=botEscapeTarget[id]}
         fighters[id].input = unit(from:fighters[id].node.position,to:target)
         if (game==23 || game==31) && elapsed>signal+Double([0.8,0.4,0.12][difficulty]) {fire(id)}
         if game==24 && elapsed>signal+0.3 && fighters[id].cooldown<=0 {
@@ -603,7 +619,7 @@ final class PlayScene: ArenaScene {
             }
             else {ballVelocity.dx *= -1;ball.position.x = max(-250,min(250,ball.position.x))}
         }
-        for i in fighters.indices where fighters[i].alive && distance(ball.position,fighters[i].node.position)<28 {
+        if let i=fighters.indices.filter({fighters[$0].alive && distance(ball.position,fighters[$0].node.position)<28}).min(by:{distance(ball.position,fighters[$0].node.position)<distance(ball.position,fighters[$1].node.position)}) {
             var direction=unit(from:fighters[i].node.position,to:ball.position)
             if game==1 {
                 let attack:CGFloat=soccerTeam(i)==0 ? 1:-1
@@ -788,7 +804,7 @@ final class PlayScene: ArenaScene {
             }
         }
         let draw=game==1 ? teamGoals[0]==teamGoals[1] :
-            fighters.allSatisfy{!$0.alive} || (clock<=0 && fighters.filter{$0.alive}.count>1 && fighters.allSatisfy{$0.score==0})
+            fighters.allSatisfy{!$0.alive} || ArenaRules.scorelessDraw(fighters.map{$0.score},living:fighters.filter{$0.alive}.count,timedOut:clock<=0)
         let order = fighters.indices.sorted{
         if game==1 && teamGoals[0] != teamGoals[1] {
             let winner=teamGoals[0]>teamGoals[1] ? 0:1

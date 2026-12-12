@@ -16,7 +16,7 @@ enum ArenaArt {
         case 3,4,5: // planet, rocket, star
             if index==3 {part(SKShapeNode(circleOfRadius:11));let ring=SKShapeNode(ellipseOf:CGSize(width:31,height:10));ring.fillColor = .clear;ring.strokeColor = .white;root.addChild(ring)}
             else if index==4 {part(SKShapeNode(ellipseOf:CGSize(width:12,height:28)));part(SKShapeNode(circleOfRadius:4),0,3)}
-            else {let path=CGMutablePath();for i in 0..<10 {let a=CGFloat(i)*.pi/5-.pi/2,r:CGFloat=i%2==0 ? 14:7;let p=CGPoint(x:cos(a)*r,y:sin(a)*r);if i==0 {path.move(to:p)}else{path.addLine(to:p)}};path.closeSubpath();part(SKShapeNode(path:path))}
+            else {let path=CGMutablePath();for i in 0..<10 {let a=CGFloat(i) * .pi / 5 - .pi / 2,r:CGFloat=i%2==0 ? 14:7;let p=CGPoint(x:cos(a)*r,y:sin(a)*r);if i==0 {path.move(to:p)}else{path.addLine(to:p)}};path.closeSubpath();part(SKShapeNode(path:path))}
         case 6,7,8: // car, train, boat
             part(SKShapeNode(rectOf:CGSize(width:29,height:14),cornerRadius:4))
             if index==8 {part(SKShapeNode(ellipseOf:CGSize(width:27,height:7)),0,-9)}

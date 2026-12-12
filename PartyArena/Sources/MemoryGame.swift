@@ -33,7 +33,7 @@ final class MemoryGameScene: ArenaScene {
     }
     private func beginRound(){
         phase=0;progress=Array(repeating:0,count:4);complete=Array(repeating:false,count:4)
-        pattern=(0..<(round+3)).map{_ in Int.random(in:0..<9)}
+        pattern=(0..<ArenaRules.memoryLength(round)).map{_ in Int.random(in:0..<9)}
         phaseEnd=elapsed+7
         drawBoard()
     }

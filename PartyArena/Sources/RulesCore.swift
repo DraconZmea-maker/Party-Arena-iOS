@@ -2,6 +2,11 @@ import Foundation
 import CoreGraphics
 
 enum ArenaRules {
+    static func soccerTeam(_ color:Int)->Int {color==0 || color==3 ? 0:1}
+    static func scorelessDraw(_ scores:[Int],living:Int,timedOut:Bool)->Bool {
+        timedOut && living>1 && scores.allSatisfy{$0==0}
+    }
+    static func memoryLength(_ round:Int)->Int {max(1,round)+3}
     static func awards(_ count:Int)->[Int]{count==2 ? [2,0]:count==3 ? [3,2,0]:[3,2,1,0]}
     static func leaders(_ scores:[Int],count:Int)->[Int]{
         guard count>0 else{return []}

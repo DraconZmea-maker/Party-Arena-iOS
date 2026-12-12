@@ -2,6 +2,12 @@ import Foundation
 import CoreGraphics
 
 var checks=0
+precondition((0..<4).map(ArenaRules.soccerTeam)==[0,1,1,0])
+precondition(ArenaRules.scorelessDraw([0,0,0,0],living:4,timedOut:true))
+precondition(!ArenaRules.scorelessDraw([0,0],living:1,timedOut:true))
+precondition(!ArenaRules.scorelessDraw([0,1],living:2,timedOut:true))
+precondition((1...5).map(ArenaRules.memoryLength)==[4,5,6,7,8])
+checks+=5
 for game in [3,6] {
     for _ in 0..<100 {
         for count in 2...4 {

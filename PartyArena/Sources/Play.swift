@@ -111,6 +111,7 @@ final class PlayScene: ArenaScene {
         if game==7 {holder = Int.random(in:0..<participants);hazard = 8;showDynamite()}
         if game==23 { signal = Double.random(in:1.5...4) }
         if game==24 {memoryPattern = (0..<5).map{_ in Int.random(in:0..<4)};signal = 2}
+        if game==24 {drawMemoryPads()}
         if game==15 {for i in 0..<5 {spawnItem(at:CGPoint(x:CGFloat(i)*96-192,y:CGFloat(i%2)*110-55),kind:"▣",value:0)}}
         if game==29 {hazard = 115}
         if game==30 {resetTeeth()}
@@ -119,6 +120,26 @@ final class PlayScene: ArenaScene {
             for id in 0..<3 {
                 let chest = label("🎁",at:CGPoint(x:CGFloat(id-1)*125,y:0),size:58,name:"chest\(id)")
                 chest.zPosition = 12
+            }
+        }
+    }
+    private func memoryZone(_ id:Int)->CGPoint {
+        if humans==1{return .zero}
+        if humans==2{return CGPoint(x:id==0 ? -190:190,y:0)}
+        if humans==3{return [CGPoint(x:-190,y:-65),CGPoint(x:190,y:-65),CGPoint(x:0,y:65)][id]}
+        return [CGPoint(x:-190,y:-65),CGPoint(x:190,y:65),CGPoint(x:-190,y:65),CGPoint(x:190,y:-65)][id]
+    }
+    private func drawMemoryPads(){
+        for id in 0..<humans {
+            let center=memoryZone(id)
+            for (direction,offset) in [("←",CGPoint(x:-52,y:0)),("→",CGPoint(x:52,y:0)),("↑",CGPoint(x:0,y:33)),("↓",CGPoint(x:0,y:-33))] {
+                let chip=SKShapeNode(circleOfRadius:20)
+                chip.fillColor=SKColor.players[original(id)].withAlphaComponent(0.38)
+                chip.strokeColor = .white;chip.position=CGPoint(x:center.x+offset.x,y:center.y+offset.y)
+                addChild(chip)
+                let text=SKLabelNode(fontNamed:"AvenirNext-Bold")
+                text.text=direction;text.fontSize=23;text.verticalAlignmentMode = .center
+                chip.addChild(text)
             }
         }
     }
@@ -215,7 +236,7 @@ final class PlayScene: ArenaScene {
     private func fire(_ id:Int){
         guard started && !finished && !pausedGame && fighters[id].alive && fighters[id].cooldown<=0 else{return}
         if game==23 || game==31 { reaction(id);return }
-        if game==24 { memoryTap(id);return }
+        if game==24 {return}
         if game==28 { fighters[id].velocity.dy += 155;return }
         if [1,9,17,20].contains(game){
             if let ball = ball, distance(ball.position,fighters[id].node.position)<55 {let dir = unit(from:fighters[id].node.position,to:ball.position);ballVelocity = CGVector(dx:dir.dx*250,dy:dir.dy*250); fighters[id].cooldown = 0.3 }
@@ -234,13 +255,8 @@ final class PlayScene: ArenaScene {
         } else {fighters[id].velocity.dx += fighters[id].input.dx*110;fighters[id].velocity.dy += fighters[id].input.dy*110;fighters[id].cooldown = 0.35}
     }
     private func reaction(_ id:Int){if elapsed>=signal && phase==0 {fighters[id].score+=2;phase = 1;signal = elapsed+Double.random(in:1.3...3)} else {fighters[id].score-=1}}
-    private func memoryTap(_ id:Int){
+    private func memoryTap(_ id:Int,_ selected:Int){
         guard elapsed>=signal else{return}
-        let move = fighters[id].input
-        let selected: Int
-        if fighters[id].human {
-            selected = abs(move.dx)>abs(move.dy) ? (move.dx<0 ? 0:1) : (move.dy>0 ? 2:3)
-        } else { selected = memoryPattern[memoryProgress[id]] }
         if selected == memoryPattern[memoryProgress[id]] {
             memoryProgress[id]+=1
             if memoryProgress[id] == memoryPattern.count {
@@ -259,6 +275,19 @@ final class PlayScene: ArenaScene {
             if pausedGame || finished {let node = hit.name == nil ? hit.parent:hit;if let key = node?.name,let action = buttons[key]{action()};continue}
             guard started else{continue}
             let node = hit.name == nil ? hit.parent:hit
+            if game==24 {
+                let id:Int
+                if humans==1{id=0}
+                else if humans==2{id=point.x<0 ? 0:1}
+                else if humans==3{id=point.y<0 ? (point.x<0 ? 0:1):2}
+                else{id=point.y<0 ? (point.x<0 ? 0:3):(point.x<0 ? 2:1)}
+                if id<humans {
+                    let center=memoryZone(id),dx=point.x-center.x,dy=point.y-center.y
+                    let selected=abs(dx)>abs(dy) ? (dx<0 ? 0:1):(dy>0 ? 2:3)
+                    memoryTap(id,selected)
+                }
+                continue
+            }
             if game==30 {if turn<humans,let name=node?.name,name.hasPrefix("tooth"),let id=Int(name.dropFirst(5)){pickTooth(id)};continue}
             if game==32 {if turn<humans,let name=node?.name,name.hasPrefix("chest"),let id=Int(name.dropFirst(5)){pickChest(id)};continue}
             let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)]
@@ -322,11 +351,11 @@ final class PlayScene: ArenaScene {
                 fighters[id].node.position.x = max(-252,min(252,position.x));fighters[id].node.position.y = max(-107,min(107,position.y));fighters[id].velocity = CGVector(dx:-fighters[id].velocity.dx*0.3,dy:-fighters[id].velocity.dy*0.3)
             }
         }
-        if game==3 || game==6 || game==7 {pushArena(dt)}
+        if ![5,12,24,27].contains(game) {pushArena(dt)}
         mechanics(dt)
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha = 0.25}}
         hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
-        if game==24 {hud?.text = elapsed<signal ? "Запоминай: \(memoryPattern.map{["⬅️","➡️","⬆️","⬇️"][$0]}.joined())" : "Повтори джойстиком и кнопкой ●: \(memoryPattern.count) шагов"}
+        if game==24 {hud?.text = elapsed<signal ? "Запомни: \(memoryPattern.map{["←","→","↑","↓"][$0]}.joined(separator:"  "))" : "Повтори касаниями: \(memoryPattern.count) шагов"}
         if game==31 {hud?.text = elapsed<signal ? "Жди зелёный..." : "🟢 НАЖМИ!"}
         if humans==1 && bots>0 && !fighters[0].alive {endGame();return}
         if fighters.filter({$0.alive}).count<=1 && participants>1 {endGame()}
@@ -344,7 +373,14 @@ final class PlayScene: ArenaScene {
             target=mazePoint(mazeRoute[min(mazeRoute.count-1,nearest+1)])
         }
         else if [2,15,19,28].contains(game) {target = CGPoint(x:250,y:fighters[id].node.position.y)}
-        else if [3,6,8,16,26,29].contains(game) {target = CGPoint(x:CGFloat.random(in:-70...70),y:CGFloat.random(in:-70...70))}
+        else if game==3 || game==6 {
+            let p=fighters[id].node.position
+            if distance(p,.zero)>83 {target = .zero}
+            else if let enemy=fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,p)<distance(fighters[$1].node.position,p)}) {
+                target=fighters[enemy].node.position
+            }
+        }
+        else if [8,16,26,29].contains(game) {target = CGPoint(x:CGFloat.random(in:-70...70),y:CGFloat.random(in:-70...70))}
         else if let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
         if [0,4,10,14,18,21,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}
@@ -364,7 +400,11 @@ final class PlayScene: ArenaScene {
         }
         fighters[id].input = unit(from:fighters[id].node.position,to:target)
         if (game==23 || game==31) && elapsed>signal+Double([0.8,0.4,0.12][difficulty]) {fire(id)}
-        if game==24 && elapsed>signal+0.3 {fire(id)}
+        if game==24 && elapsed>signal+0.3 && fighters[id].cooldown<=0 {
+            let correct=memoryPattern[memoryProgress[id]]
+            let accuracy=[0.55,0.76,0.92][difficulty]
+            memoryTap(id,Double.random(in:0...1)<accuracy ? correct:Int.random(in:0..<4))
+        }
         if game==28 && Double.random(in:0...1)<0.12 {fire(id)}
     }
     private func mechanics(_ dt:Double){

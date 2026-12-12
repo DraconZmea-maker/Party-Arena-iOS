@@ -19,6 +19,8 @@ final class SpecialGameScene: ArenaScene {
     private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:]
     private var cups = Array(0..<6), original = Array(0..<4)
     private var bees = [Int](), beeFlight = [Int](), beeSpawn = 0, beeTick = 0.0
+    private var botTracksCircle=[Bool](repeating:false,count:4)
+    private var botBeeCount=[[Int]](repeating:[0,0,0,0],count:4)
     private var info:SKLabelNode?
     private var clockLabel:SKLabelNode?
     private var targetRects:[CGRect] = []
@@ -234,8 +236,13 @@ final class SpecialGameScene: ArenaScene {
     private func startCups(){
         phase=0;round=0
         cups=Array(0..<6);original=Array(0..<count)
+        refreshCircleTracking()
         drawCups()
         run(.sequence([.wait(forDuration:1.6),.run{[weak self] in self?.phase=1;self?.shuffleCups()}]))
+    }
+    private func refreshCircleTracking(){
+        let chance=[0.42,0.7,0.9][Store.shared.difficulty%3]
+        for id in humans..<count {botTracksCircle[id]=Double.random(in:0...1)<chance}
     }
     private func drawCups(){
         clear("cup")
@@ -279,7 +286,7 @@ final class SpecialGameScene: ArenaScene {
         round+=1
         if round==5 {finish();return}
         phase=0;submitted=Array(repeating:false,count:4);answers=Array(repeating:-1,count:4)
-        cups=Array(0..<6);drawCups()
+        cups=Array(0..<6);refreshCircleTracking();drawCups()
         run(.sequence([.wait(forDuration:1.4),.run{[weak self] in self?.phase=1;self?.shuffleCups()}]))
     }
     private func startBees(){
@@ -288,6 +295,7 @@ final class SpecialGameScene: ArenaScene {
             bees=(0..<4).map{_ in Int.random(in:1...20)}
         }
         beeFlight=bees.enumerated().flatMap{Array(repeating:$0.offset,count:$0.element)}.shuffled()
+        botBeeCount=[[Int]](repeating:[0,0,0,0],count:4)
         for i in 0..<4 {symbol("⌂",CGFloat(i)*144-216,0,70,"hive\(i)")}
         heading("Считай пчёл, залетающих в ульи")
         phase=0;beeSpawn=0;beeTick=0
@@ -372,6 +380,10 @@ final class SpecialGameScene: ArenaScene {
                 let bee=symbol("•",CGFloat.random(in:-320...320),-125,18,"bee")
                 bee.fontColor = .systemYellow
                 bee.run(.sequence([.move(to:CGPoint(x:CGFloat(hive)*144-216,y:0),duration:Double.random(in:0.35...0.85)),.removeFromParent()]))
+                for id in humans..<count {
+                    let accuracy=[0.64,0.82,0.96][Store.shared.difficulty%3]
+                    if Double.random(in:0...1)<accuracy {botBeeCount[id][hive]+=1}
+                }
                 beeSpawn+=1
             }
             if phase==0 && beeSpawn==beeFlight.count {phase=1;signal=elapsed+7;heading("7 секунд • выбери улей с наибольшим числом пчёл")}
@@ -392,8 +404,14 @@ final class SpecialGameScene: ArenaScene {
                        let second=pool.first(where:{$0 != first && seen[$0]==seen[first]}) {flip(first);flip(second)}
                     else {for pick in pool.shuffled().prefix(2){flip(pick)}}
                 }
-                if game==37 && phase==2 && turn==id {chooseCup(Int.random(in:0..<6))}
-                if game==38 && phase==1 && turn==id {beeAnswer(Int.random(in:0..<4))}
+                if game==37 && phase==2 && turn==id {
+                    let observed=botTracksCircle[id] ? cups.firstIndex(of:original[id]):nil
+                    chooseCup(observed ?? Int.random(in:0..<6))
+                }
+                if game==38 && phase==1 && turn==id {
+                    let best=botBeeCount[id].max() ?? 0
+                    beeAnswer((0..<4).filter{botBeeCount[id][$0]==best}.randomElement() ?? Int.random(in:0..<4))
+                }
             }
         }
     }

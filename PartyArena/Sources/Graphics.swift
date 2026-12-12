@@ -14,6 +14,32 @@ enum ArenaArt {
         }
         let prop:SKShapeNode
         switch index {
+        case 5:
+            let path=CGMutablePath();path.move(to:CGPoint(x:-28,y:-13))
+            path.addCurve(to:CGPoint(x:23,y:7),control1:CGPoint(x:28,y:-32),control2:CGPoint(x:-20,y:25))
+            prop=SKShapeNode(path:path);prop.strokeColor = .systemGreen;prop.lineWidth=15
+            let head=SKShapeNode(ellipseOf:CGSize(width:23,height:18));head.fillColor = .systemGreen
+            head.strokeColor = .white;head.position=CGPoint(x:23,y:7);prop.addChild(head)
+            let eye=SKShapeNode(circleOfRadius:3);eye.fillColor = .white;eye.strokeColor = .black
+            eye.position=CGPoint(x:28,y:12);prop.addChild(eye)
+            let apple=SKShapeNode(circleOfRadius:8);apple.fillColor = .systemRed;apple.strokeColor = .white
+            apple.position=CGPoint(x:-29,y:18);prop.addChild(apple)
+        case 7:
+            prop=SKShapeNode(rectOf:CGSize(width:25,height:38),cornerRadius:5)
+            prop.fillColor = .systemRed;prop.strokeColor = .white;prop.lineWidth=3
+            let fuse=SKShapeNode(rectOf:CGSize(width:4,height:13));fuse.fillColor = .brown
+            fuse.position.y=24;prop.addChild(fuse)
+            let spark=SKShapeNode(circleOfRadius:6);spark.fillColor = .yellow;spark.strokeColor = .orange
+            spark.position=CGPoint(x:1,y:32);prop.addChild(spark)
+        case 12:
+            prop=SKShapeNode(rectOf:CGSize(width:55,height:45),cornerRadius:3)
+            prop.fillColor = .clear;prop.strokeColor = .white;prop.lineWidth=3
+            for p in [CGPoint(x:-12,y:9),CGPoint(x:7,y:-5),CGPoint(x:18,y:14)] {
+                let wall=SKShapeNode(rectOf:CGSize(width:25,height:5),cornerRadius:2)
+                wall.fillColor = .cyan;wall.strokeColor = .white;wall.position=p;prop.addChild(wall)
+            }
+            let explorer=SKShapeNode(circleOfRadius:6);explorer.fillColor = .systemYellow
+            explorer.position=CGPoint(x:-19,y:-12);prop.addChild(explorer)
         case 0,2,19,27,28:
             prop=SKShapeNode(rectOf:CGSize(width:45,height:24),cornerRadius:7)
             prop.fillColor=SKColor.players[index%4]

@@ -19,8 +19,53 @@ enum ArenaRules {
         }
     }
     static func tournamentGames(_ count:Int,from games:Range<Int>)->[Int]{Array(games.shuffled().prefix(count))}
+    static func tournamentSlots(_ count:Int)->[CGRect]{
+        let rows:[Int]
+        switch count {case 3:rows=[3];case 5:rows=[3,2];case 7:rows=[4,3];default:rows=[5,5]}
+        let width:CGFloat=count==3 ? 170:count==5 ? 150:count==7 ? 140:130
+        let height:CGFloat=count==3 ? 98:76
+        let step:CGFloat=count==3 ? 190:count==5 ? 170:count==7 ? 156:144
+        var result:[CGRect]=[]
+        for (row,total) in rows.enumerated(){
+            let y:CGFloat=rows.count==1 ? 0:(row==0 ? 51:-49)
+            for col in 0..<total {
+                let x=(CGFloat(col)-CGFloat(total-1)/2)*step
+                result.append(CGRect(x:x-width/2,y:y-height/2,width:width,height:height))
+            }
+        }
+        return result
+    }
     static func dangerousTooth()->Int{Int.random(in:0..<12)}
     static func shuffledPairs()->[Int]{(Array(0..<15)+Array(0..<15)).shuffled()}
+}
+
+enum RaceCollision {
+    static func resolve(_ positions:inout [CGPoint],_ velocities:inout [CGVector],diameter:CGFloat=38) {
+        guard positions.count==velocities.count else{return}
+        for _ in 0..<10 {
+            var changed=false
+            for i in positions.indices {
+                for j in positions.indices where j>i {
+                    let dx=positions[j].x-positions[i].x,dy=positions[j].y-positions[i].y
+                    let distance=hypot(dx,dy)
+                    guard distance<diameter else{continue}
+                    changed=true
+                    let nx=distance<0.0001 ? CGFloat((i+j)%2==0 ? 1:0):dx/distance
+                    let ny=distance<0.0001 ? CGFloat((i+j)%2==0 ? 0:1):dy/distance
+                    let overlap=(diameter-distance+0.02)/2
+                    positions[i].x-=nx*overlap;positions[i].y-=ny*overlap
+                    positions[j].x+=nx*overlap;positions[j].y+=ny*overlap
+                    let closing=(velocities[i].dx-velocities[j].dx)*nx+(velocities[i].dy-velocities[j].dy)*ny
+                    if closing>0 {
+                        let impulse=min(closing*0.5,24)
+                        velocities[i].dx-=nx*impulse;velocities[i].dy-=ny*impulse
+                        velocities[j].dx+=nx*impulse;velocities[j].dy+=ny*impulse
+                    }
+                }
+            }
+            if !changed {break}
+        }
+    }
 }
 
 struct MazeLayout {

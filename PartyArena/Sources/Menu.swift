@@ -242,24 +242,30 @@ final class TournamentSetupScene: ArenaScene {
         backgroundColor=SKColor(red:0.29,green:0.05,blue:0.56,alpha:1)
         let games=ArenaRules.tournamentGames(count,from:MiniGame.all.indices)
         let title=label("СЛУЧАЙНЫЙ ВЫБОР 0/\(count)",at:CGPoint(x:0,y:145),size:26,color:.systemYellow)
-        let preview=ArenaArt.cover(games[0],size:CGSize(width:225,height:145))
-        preview.position=CGPoint(x:0,y:13);addChild(preview)
-        let caption=label("",at:CGPoint(x:0,y:-93),size:19)
+        let slots=ArenaRules.tournamentSlots(count)
+        let previews:[SKNode]=slots.map { slot in
+            let holder=SKNode();holder.position=CGPoint(x:slot.midX,y:slot.midY)
+            addChild(holder);return holder
+        }
+        let captions:[SKLabelNode]=slots.enumerated().map { index,slot in
+            label("Игра \(index+1)",at:CGPoint(x:slot.midX,y:slot.minY-15),size:11)
+        }
         var actions:[SKAction]=[]
         for (index,game) in games.enumerated(){
-            for step in 0..<6 {
-                let candidate=step==5 ? game:Int.random(in:MiniGame.all.indices)
-                actions.append(.run{[weak self,weak preview] in
-                    guard let self=self,let preview=preview else{return}
+            for step in 0..<8 {
+                let candidate=step==7 ? game:Int.random(in:MiniGame.all.indices)
+                actions.append(.run{[weak self] in
+                    guard let self=self else{return}
+                    let preview=previews[index]
                     preview.removeAllChildren()
-                    let card=ArenaArt.cover(candidate,size:CGSize(width:225,height:145));preview.addChild(card)
-                    caption.text=MiniGame.all[candidate].title
-                    title.text="СЛУЧАЙНЫЙ ВЫБОР \(index+1)/\(self.count)"
+                    preview.addChild(ArenaArt.cover(candidate,size:slots[index].size))
+                    captions[index].text=MiniGame.all[candidate].title
+                    if step==7 {title.text="СЛУЧАЙНЫЙ ВЫБОР \(index+1)/\(self.count)"}
                 })
-                actions.append(.wait(forDuration:0.08+Double(step)*0.045))
+                actions.append(.wait(forDuration:0.045+Double(step)*0.027))
             }
         }
-        actions.append(.wait(forDuration:0.5));actions.append(.run{[weak self] in self?.startTournament(games)})
+        actions.append(.wait(forDuration:1.1));actions.append(.run{[weak self] in self?.startTournament(games)})
         run(.sequence(actions))
     }
 }

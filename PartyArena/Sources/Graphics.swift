@@ -59,12 +59,29 @@ enum ArenaArt {
         shadow.strokeColor = .clear
         shadow.position.y = -16
         root.addChild(shadow)
-        if [0,2,10,18,19,28].contains(mode) {
+        if mode==5 {
+            snakeHead(root,tint:tint)
+        } else if [0,2,10,18,19,28].contains(mode) {
             vehicle(root, tint: tint, mode: mode)
         } else {
             stickman(root, tint: tint)
         }
         return root
+    }
+    private static func snakeHead(_ root:SKNode,tint:SKColor){
+        let head=SKShapeNode(ellipseOf:CGSize(width:32,height:25))
+        head.fillColor=tint;head.strokeColor = .white;head.lineWidth=2.5
+        root.addChild(head)
+        for y in [-7.0,7.0] {
+            let eye=SKShapeNode(circleOfRadius:4.5);eye.fillColor = .white;eye.strokeColor = .black
+            eye.position=CGPoint(x:8,y:y);head.addChild(eye)
+            let pupil=SKShapeNode(circleOfRadius:1.8);pupil.fillColor = .black;pupil.strokeColor = .clear
+            pupil.position=CGPoint(x:9,y:y);head.addChild(pupil)
+        }
+        let tongue=SKShapeNode(rectOf:CGSize(width:12,height:2),cornerRadius:1)
+        tongue.fillColor = .systemPink;tongue.strokeColor = .clear;tongue.position.x=20
+        head.addChild(tongue)
+        tongue.run(.repeatForever(.sequence([.scaleX(to:0.4,duration:0.25),.scaleX(to:1.2,duration:0.25)])))
     }
     private static func shape(_ root: SKNode, size: CGSize, radius: CGFloat, color: SKColor, at point: CGPoint = .zero) {
         let part = SKShapeNode(rectOf:size,cornerRadius:radius)

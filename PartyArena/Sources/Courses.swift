@@ -11,6 +11,7 @@ final class CourseScene: ArenaScene {
     private var racePoints:[CGPoint]=[]
     private var done=false
     private var activeSticks:[ObjectIdentifier:Int]=[:]
+    private var blockedTime:[Double]=[],reverseTime:[Double]=[]
     private var parkourPits:[CGFloat]=[]
     private var recovering=Set<Int>()
     private var count:Int {humans+bots}
@@ -33,6 +34,7 @@ final class CourseScene: ArenaScene {
             let model=ArenaArt.avatar(original(id),mode:game)
             model.position=starts[id];model.zPosition=5;addChild(model);cars.append(model)
             velocity.append(.zero);steering.append(.zero);nextGate.append(1);laps.append(0)
+            blockedTime.append(0);reverseTime.append(0)
             checkpoints.append(-240);jump.append(0);finished.append(false)
         }
         for id in 0..<humans {
@@ -44,7 +46,7 @@ final class CourseScene: ArenaScene {
         }
     }
     private func corner(_ id:Int)->CGPoint {
-        [CGPoint(x:-300,y:-105),CGPoint(x:300,y:105),CGPoint(x:-300,y:105),CGPoint(x:300,y:-105)][id]
+        [CGPoint(x:-300,y:-105),CGPoint(x:300,y:60),CGPoint(x:-300,y:60),CGPoint(x:300,y:-105)][id]
     }
     private func drawTrack(){
         let presets:[[CGPoint]]=[
@@ -153,6 +155,7 @@ final class CourseScene: ArenaScene {
         for id in 0..<count where !finished[id] {
             if game==2 {drive(id,dt)} else {runParkour(id,dt)}
         }
+        if game==2 {resolveCarContacts()}
         let raceOrder=cars.indices.sorted{laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1]}
         hud?.text=game==2 ?
             String(format:"%.1f с • место %d/%d • круг %d/3",elapsed,(raceOrder.firstIndex(of:0) ?? 0)+1,count,min(3,laps[0]+1)) :
@@ -163,7 +166,19 @@ final class CourseScene: ArenaScene {
         let p=cars[id].position,goal=racePoints[nextGate[id]]
         if id>=humans {
             let dx=goal.x-p.x,dy=goal.y-p.y,mag=max(1,hypot(dx,dy))
-            steering[id]=CGVector(dx:dx/mag,dy:dy/mag)
+            let obstacle=cars.indices.first{other in
+                other != id && distance(cars[other].position,p)<54 && distance(cars[other].position,goal)<distance(p,goal)
+            }
+            if reverseTime[id]>0 {
+                reverseTime[id]-=dt
+                steering[id]=CGVector(dx:-dx/mag,dy:-dy/mag)
+            } else if obstacle != nil {
+                let side:CGFloat=id%2==0 ? 1:-1
+                steering[id]=CGVector(dx:(dx-dy*side*0.8)/mag,dy:(dy+dx*side*0.8)/mag)
+            } else {steering[id]=CGVector(dx:dx/mag,dy:dy/mag)}
+            if hypot(velocity[id].dx,velocity[id].dy)<12 && distance(p,goal)>45 {blockedTime[id]+=dt}
+            else {blockedTime[id]=max(0,blockedTime[id]-dt*2)}
+            if blockedTime[id]>0.8 {blockedTime[id]=0;reverseTime[id]=0.55}
         }
         let push=CGFloat(210*dt)
         velocity[id].dx += steering[id].dx*push;velocity[id].dy += steering[id].dy*push
@@ -185,9 +200,6 @@ final class CourseScene: ArenaScene {
             velocity[id].dx *= -0.35;velocity[id].dy *= -0.35
             cars[id].position=nearestPoint
         }
-        for other in cars.indices where other != id && distance(cars[other].position,p)<25 {
-            velocity[id].dx *= -0.4;velocity[id].dy *= -0.4
-        }
         cars[id].position.x+=velocity[id].dx*CGFloat(dt)
         cars[id].position.y+=velocity[id].dy*CGFloat(dt)
         cars[id].zRotation=atan2(velocity[id].dy,velocity[id].dx)
@@ -197,6 +209,14 @@ final class CourseScene: ArenaScene {
                 laps[id]+=1
                 if laps[id]>=3 {finished[id]=true;end(winner:id)}
             }
+        }
+    }
+    private func resolveCarContacts(){
+        var points=cars.map{$0.position},speeds=velocity
+        RaceCollision.resolve(&points,&speeds)
+        for id in cars.indices {
+            cars[id].position=points[id]
+            velocity[id]=speeds[id]
         }
     }
     private func runParkour(_ id:Int,_ dt:Double){

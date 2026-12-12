@@ -18,8 +18,8 @@ for game in [3,6] {
     }
 }
 for _ in 0..<100 {
-    let maze=MazeLayout(columns:15,rows:7)
-    precondition(maze.passages.count==104 && maze.route.first==0 && maze.route.last==104)
+    let maze=MazeLayout(columns:21,rows:9)
+    precondition(maze.passages.count==188 && maze.route.first==0 && maze.route.last==188)
     for (a,b) in zip(maze.route,maze.route.dropFirst()) {precondition(maze.passages.contains(MazeLayout.edge(a,b)))}
     let teeth=(0..<12).map{_ in ArenaRules.dangerousTooth()}
     precondition(teeth.allSatisfy{(0..<12).contains($0)})
@@ -35,4 +35,27 @@ precondition(ArenaRules.awards(2)==[2,0] && ArenaRules.awards(3)==[3,2,0] && Are
 precondition(ArenaRules.leaders([9,7,9,3],count:4)==[0,2])
 precondition(ArenaRules.originalOrder([1,0],active:[0,2])==[2,0])
 checks+=5
+for count in [3,5,7,10] {
+    let slots=ArenaRules.tournamentSlots(count)
+    precondition(slots.count==count)
+    for i in slots.indices {
+        precondition(slots[i].minX >= -365 && slots[i].maxX <= 365)
+        for j in slots.indices where j>i {precondition(!slots[i].intersects(slots[j]))}
+    }
+    checks+=1
+}
+for _ in 0..<100 {
+    let angle=Double.random(in:-Double.pi...Double.pi)
+    var cars=[CGPoint(x:0,y:0),CGPoint(x:cos(angle)*12,y:sin(angle)*12)]
+    var speed=[CGVector(dx:90,dy:15),CGVector(dx:-60,dy:-10)]
+    RaceCollision.resolve(&cars,&speed)
+    precondition(hypot(cars[0].x-cars[1].x,cars[0].y-cars[1].y)>=37.99)
+    precondition(speed.allSatisfy{$0.dx.isFinite && $0.dy.isFinite})
+    checks+=1
+}
+var cluster=[CGPoint(x:0,y:0),CGPoint(x:0,y:0),CGPoint(x:1,y:1),CGPoint(x:-1,y:-1)]
+var speeds=Array(repeating:CGVector.zero,count:4)
+RaceCollision.resolve(&cluster,&speeds)
+for i in cluster.indices {for j in cluster.indices where j>i {precondition(hypot(cluster[i].x-cluster[j].x,cluster[i].y-cluster[j].y)>37.9)}}
+checks+=1
 print("PASS: \(checks) randomized rule checks, including 100 spawn trials per arena")

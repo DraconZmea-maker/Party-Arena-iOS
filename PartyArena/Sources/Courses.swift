@@ -175,6 +175,9 @@ final class CourseScene: ArenaScene {
             if game==2 {drive(id,dt)} else {runParkour(id,dt)}
         }
         if game==2 {resolveCarContacts()}
+        for id in cars.indices where game==15 && !finished[id] {
+            ArenaArt.animateActor(cars[id],velocity:CGVector(dx:steering[id].dx*130,dy:0),time:elapsed)
+        }
         let raceOrder=cars.indices.sorted{laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1]}
         hud?.text=game==2 ?
             String(format:"%.1f с • место %d/%d • круг %d/3",elapsed,(raceOrder.firstIndex(of:0) ?? 0)+1,count,min(3,laps[0]+1)) :
@@ -277,6 +280,11 @@ final class CourseScene: ArenaScene {
             return game==2 ? laps[$0]==laps[$1] ? nextGate[$0]>nextGate[$1]:laps[$0]>laps[$1] :
                 cars[$0].position.x>cars[$1].position.x
         }
+        presentVictory(at:[cars[order[0]].position],draw:false){[weak self] in
+            self?.showEnd(order:order)
+        }
+    }
+    private func showEnd(order:[Int]){
         Store.shared.record(original(order[0]))
         if let tournament=tournament {
             tournament.award(order)

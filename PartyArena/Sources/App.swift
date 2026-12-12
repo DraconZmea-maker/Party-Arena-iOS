@@ -39,7 +39,9 @@ final class GameController: UIViewController {
     func openMenu() { show(MenuScene(size: CGSize(width: 852, height: 393), controller: self)) }
     func startGame(_ game:Int,humans:Int,bots:Int,tournament:Tournament?=nil,track:Int?=nil){
         let size=CGSize(width:852,height:393)
-        if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
+        let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
+        if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        else if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
         else if game==2 || game==15 {
             show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<5)))
         } else {show(PlayScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
@@ -75,7 +77,7 @@ struct MiniGame {
         .init(title:"Снежки",rule:"Попади снежком в соперника",symbol:"⛄"),
         .init(title:"Захват территории",rule:"Закрась больше клеток",symbol:"🎨"),
         .init(title:"Реакция",rule:"Нажми после сигнала первым",symbol:"⚡"),
-        .init(title:"Память",rule:"Повтори последовательность цветов",symbol:"🧠"),
+        .init(title:"Повтори цвет",rule:"Запомни цвета за 7 секунд и нажми сетку 3×3 в том же порядке",symbol:"🧠"),
         .init(title:"Куриная ферма",rule:"Поймай больше куриц",symbol:"🐔"),
         .init(title:"Метеоритный дождь",rule:"Избегай падающих метеоритов",symbol:"☄️"),
         .init(title:"Полицейская погоня",rule:"Лови беглецов или убегай",symbol:"🚓"),
@@ -98,7 +100,8 @@ struct MiniGame {
         case 30,34,35,36,37,38: control="По очереди нажимай на доступный предмет"
         case 32: control="Нажимай на мишени только в своей области"
         case 33: control="Нажми свою кнопку СТОП в нужный момент"
-        case 24: control="Повтори направления касанием своей области"
+        case 24: control="Нажимай цветные квадраты в своей области по порядку"
+        case 5: control="Джойстик меняет направление движения змеи"
         default: control="Джойстик — движение; касание свободной зоны — действие"
         }
         let win:String
@@ -110,6 +113,7 @@ struct MiniGame {
         case 3,6,7,8,29,30,35: win="Останься последним участником в игре"
         case 23,31: win="Покажи наименьшее время реакции без фальстарта"
         case 33: win="Останови таймер ближе всех к заданному времени"
+        case 24: win="Без ошибки повторяй всё более длинные последовательности"
         case 36: win="Найди больше всего пар из 15"
         case 37: win="Угадай свой круг чаще других за пять раундов"
         case 38: win="Верно выбери улей с максимумом пчёл быстрее других"

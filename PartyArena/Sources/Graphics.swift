@@ -2,6 +2,37 @@ import UIKit
 import SpriteKit
 
 enum ArenaArt {
+    static func pairPicture(_ index:Int)->SKNode {
+        let root=SKNode()
+        let colors:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemPurple,.systemOrange,.cyan,.systemPink,.brown,.systemTeal,.white,.magenta,.lightGray,.systemMint,.systemIndigo]
+        let tint=colors[index%colors.count]
+        func part(_ shape:SKShapeNode,_ x:CGFloat=0,_ y:CGFloat=0){shape.fillColor=tint;shape.strokeColor = .white;shape.lineWidth=1.5;shape.position=CGPoint(x:x,y:y);root.addChild(shape)}
+        switch index {
+        case 0,1,2: // fruit: apple, pear, berries
+            part(SKShapeNode(ellipseOf:CGSize(width:index==1 ? 18:23,height:25)))
+            let leaf=SKShapeNode(ellipseOf:CGSize(width:11,height:5));leaf.fillColor = .systemGreen;leaf.strokeColor = .white
+            leaf.position=CGPoint(x:5,y:14);leaf.zRotation = .pi/4;root.addChild(leaf)
+            if index==2 {for x in [-6.0,6.0] {part(SKShapeNode(circleOfRadius:6),CGFloat(x),-9)}}
+        case 3,4,5: // planet, rocket, star
+            if index==3 {part(SKShapeNode(circleOfRadius:11));let ring=SKShapeNode(ellipseOf:CGSize(width:31,height:10));ring.fillColor = .clear;ring.strokeColor = .white;root.addChild(ring)}
+            else if index==4 {part(SKShapeNode(ellipseOf:CGSize(width:12,height:28)));part(SKShapeNode(circleOfRadius:4),0,3)}
+            else {let path=CGMutablePath();for i in 0..<10 {let a=CGFloat(i)*.pi/5-.pi/2,r:CGFloat=i%2==0 ? 14:7;let p=CGPoint(x:cos(a)*r,y:sin(a)*r);if i==0 {path.move(to:p)}else{path.addLine(to:p)}};path.closeSubpath();part(SKShapeNode(path:path))}
+        case 6,7,8: // car, train, boat
+            part(SKShapeNode(rectOf:CGSize(width:29,height:14),cornerRadius:4))
+            if index==8 {part(SKShapeNode(ellipseOf:CGSize(width:27,height:7)),0,-9)}
+            else {for x in [-9.0,9.0] {let wheel=SKShapeNode(circleOfRadius:4);wheel.fillColor = .black;wheel.strokeColor = .white;wheel.position=CGPoint(x:x,y:-9);root.addChild(wheel)}}
+        case 9,10,11: // fish, cat, butterfly
+            part(SKShapeNode(ellipseOf:CGSize(width:25,height:16)))
+            if index==9 {let tail=SKShapeNode(rectOf:CGSize(width:8,height:13));tail.fillColor=tint;tail.strokeColor = .white;tail.position.x = -15;tail.zRotation = .pi/4;root.addChild(tail)}
+            else if index==10 {for x in [-8.0,8.0] {part(SKShapeNode(circleOfRadius:5),CGFloat(x),9)}}
+            else {for x in [-12.0,12.0] {part(SKShapeNode(ellipseOf:CGSize(width:11,height:22)),CGFloat(x),0)}}
+        default: // present, key, gemstone
+            if index==12 {part(SKShapeNode(rectOf:CGSize(width:25,height:24),cornerRadius:3));part(SKShapeNode(rectOf:CGSize(width:5,height:26)),0,0)}
+            else if index==13 {part(SKShapeNode(circleOfRadius:8),-7,4);part(SKShapeNode(rectOf:CGSize(width:19,height:4)),7,-3)}
+            else {let path=CGMutablePath();path.move(to:CGPoint(x:0,y:14));path.addLine(to:CGPoint(x:13,y:0));path.addLine(to:CGPoint(x:0,y:-14));path.addLine(to:CGPoint(x:-13,y:0));path.closeSubpath();part(SKShapeNode(path:path))}
+        }
+        return root
+    }
     static func cover(_ index:Int,size:CGSize)->SKNode {
         let root=SKNode(),hue=CGFloat((index*17)%39)/39
         let base=SKColor(hue:hue,saturation:0.72,brightness:0.48,alpha:1)
@@ -116,24 +147,22 @@ enum ArenaArt {
     }
     private static func stickman(_ root: SKNode,tint: SKColor) {
         let head = SKShapeNode(ellipseOf:CGSize(width:22,height:20))
-        head.fillColor = tint;head.strokeColor = .white;head.lineWidth = 2;head.position.y = 15
+        head.fillColor = tint;head.strokeColor = .white;head.lineWidth = 2;head.position.y = 15;head.name="head"
         root.addChild(head)
         shape(root,size:CGSize(width:17,height:20),radius:7,color:tint,at:CGPoint(x:0,y:-3))
         for x in [-1.0,1.0] {
-            let shoulder=SKNode();shoulder.position=CGPoint(x:x*10,y:4);root.addChild(shoulder)
+            let shoulder=SKNode();shoulder.name=x<0 ? "armLeft":"armRight";shoulder.position=CGPoint(x:x*10,y:4);root.addChild(shoulder)
             let arm=SKShapeNode(rectOf:CGSize(width:7,height:17),cornerRadius:3)
             arm.fillColor=tint;arm.strokeColor = .white;arm.lineWidth=1.3
             arm.position.y = -8;shoulder.addChild(arm)
             let hand=SKShapeNode(circleOfRadius:4);hand.fillColor=tint;hand.strokeColor = .white
             hand.position.y = -16;shoulder.addChild(hand)
-            let hip=SKNode();hip.position=CGPoint(x:x*5,y:-12);root.addChild(hip)
+            let hip=SKNode();hip.name=x<0 ? "legLeft":"legRight";hip.position=CGPoint(x:x*5,y:-12);root.addChild(hip)
             let leg=SKShapeNode(rectOf:CGSize(width:8,height:17),cornerRadius:3)
             leg.fillColor=tint;leg.strokeColor = .white;leg.lineWidth=1.3
             leg.position.y = -8;hip.addChild(leg)
             let shoe=SKShapeNode(ellipseOf:CGSize(width:12,height:5));shoe.fillColor = .white
             shoe.strokeColor = tint;shoe.position=CGPoint(x:x*2,y:-16);hip.addChild(shoe)
-            let gait=SKAction.sequence([.rotate(toAngle:x*0.48,duration:0.19),.rotate(toAngle:-x*0.48,duration:0.19)])
-            shoulder.run(.repeatForever(gait));hip.run(.repeatForever(.sequence([.rotate(toAngle:-x*0.48,duration:0.19),.rotate(toAngle:x*0.48,duration:0.19)])))
         }
         for x in [-4.0,4.0] {
             let eye=SKShapeNode(circleOfRadius:2.5);eye.fillColor = .white;eye.strokeColor = .clear
@@ -141,6 +170,17 @@ enum ArenaArt {
             let pupil=SKShapeNode(circleOfRadius:1);pupil.fillColor = .black;pupil.strokeColor = .clear
             pupil.position=CGPoint(x:x+3,y:2);head.addChild(pupil)
         }
+    }
+    static func animateActor(_ root:SKNode,velocity:CGVector,time:Double) {
+        guard root.childNode(withName:"head") != nil else{return}
+        let speed=hypot(velocity.dx,velocity.dy)
+        let strength=min(0.62,speed/230)
+        let step=sin(CGFloat(time)*max(4,speed*0.055))*strength
+        for (name,angle) in [("legLeft",step),("legRight",-step),("armLeft",-step*0.8),("armRight",step*0.8)] {
+            if let part=root.childNode(withName:name) {part.zRotation+=(angle-part.zRotation)*0.22}
+        }
+        if abs(velocity.dx)>8 {root.xScale=velocity.dx<0 ? -1:1}
+        if let head=root.childNode(withName:"head") {head.zRotation+=(max(-0.12,min(0.12,velocity.dy/500))-head.zRotation)*0.18}
     }
     private static func vehicle(_ root: SKNode,tint: SKColor,mode: Int) {
         switch mode {

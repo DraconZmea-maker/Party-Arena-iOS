@@ -17,6 +17,7 @@ final class SpecialGameScene: ArenaScene {
     private var targetSeconds = 0.0
     private var loot:[Int] = []
     private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:]
+    private var botTurnReady=0.0
     private var cups = Array(0..<6), original = Array(0..<4)
     private var bees = [Int](), beeFlight = [Int](), beeSpawn = 0, beeTick = 0.0
     private var botTracksCircle=[Bool](repeating:false,count:4)
@@ -102,6 +103,7 @@ final class SpecialGameScene: ArenaScene {
             tooth.position=CGPoint(x:x,y:y);tooth.name="tooth\(i)";tooth.zPosition=5;addChild(tooth)
         }
         heading("Ход: \(player(turn)) • зубов: \(remaining.count)")
+        botTurnReady=elapsed+3
     }
     private func chooseTooth(_ i:Int){
         guard phase==0,remaining.remove(i) != nil else{return}
@@ -122,7 +124,7 @@ final class SpecialGameScene: ArenaScene {
                 advanceTurn()
                 run(.sequence([.wait(forDuration:0.45),.run{[weak self] in self?.resetTeeth()}]))
             }
-        } else {advanceTurn();heading("Ход: \(player(turn)) • зубов: \(remaining.count)")}
+        } else {advanceTurn();botTurnReady=elapsed+3;heading("Ход: \(player(turn)) • зубов: \(remaining.count)")}
     }
     private func drawSignal(){
         clear("signal")
@@ -218,24 +220,31 @@ final class SpecialGameScene: ArenaScene {
             let card=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)
             card.fillColor=opened.contains(i) ? .systemYellow:.systemIndigo
             card.strokeColor = .white;card.position=CGPoint(x:x,y:y);card.name="card\(i)";addChild(card)
-            if opened.contains(i) {symbol(String(cards[i]+1),x,y,21,"card\(i)")}
+            if opened.contains(i) {
+                let picture=ArenaArt.pairPicture(cards[i]);picture.position=CGPoint(x:x,y:y)
+                picture.name="card\(i)";picture.zPosition=5;addChild(picture)
+            }
         }
         heading("Ход: \(player(turn)) • пар: \(found.count/2)/15")
     }
     private func flip(_ id:Int){
         guard !found.contains(id) && !opened.contains(id) && opened.count<2 else{return}
-        opened.append(id);seen[id]=cards[id];drawCards()
+        let position=childNode(withName:"card\(id)")?.position ?? .zero
+        opened.append(id);seen[id]=cards[id]
+        let anim=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)
+        anim.fillColor = .systemIndigo;anim.strokeColor = .white;anim.position=position
+        anim.zPosition=8;addChild(anim)
+        anim.run(.sequence([.scaleX(to:0.02,duration:0.13),.run{[weak self] in self?.drawCards()},.scaleX(to:1,duration:0.13),.removeFromParent()]))
         if opened.count==2 {
             let first=opened[0],second=opened[1]
-            if cards[first]==cards[second] {
-                scores[turn]+=1;found.insert(first);found.insert(second)
-                opened.removeAll()
-                if found.count==30 {finish()} else {advanceTurn();drawCards()}
-            } else {
-                run(.sequence([.wait(forDuration:0.8),.run{[weak self] in
-                    guard let self=self else{return};self.opened.removeAll();self.advanceTurn();self.drawCards()
-                }]))
-            }
+            run(.sequence([.wait(forDuration:3),.run{[weak self] in
+                guard let self=self,!self.ended else{return}
+                if self.cards[first]==self.cards[second] {
+                    self.scores[self.turn]+=1;self.found.insert(first);self.found.insert(second)
+                }
+                self.opened.removeAll()
+                if self.found.count==30 {self.finish()} else {self.advanceTurn();self.drawCards()}
+            }]))
         }
     }
     private func startCups(){
@@ -275,7 +284,9 @@ final class SpecialGameScene: ArenaScene {
         let first=childNode(withName:"cup\(a)"),second=childNode(withName:"cup\(b)")
         let p=CGPoint(x:CGFloat(a)*83-208,y:0),q=CGPoint(x:CGFloat(b)*83-208,y:0)
         let duration=max(0.19,0.48-Double(round)*0.055)
-        first?.run(.move(to:q,duration:duration));second?.run(.move(to:p,duration:duration))
+        let top=CGPoint(x:(p.x+q.x)/2,y:48),bottom=CGPoint(x:(p.x+q.x)/2,y:-48)
+        first?.run(.sequence([.move(to:top,duration:duration/2),.move(to:q,duration:duration/2)]))
+        second?.run(.sequence([.move(to:bottom,duration:duration/2),.move(to:p,duration:duration/2)]))
         run(.sequence([.wait(forDuration:duration),.run{[weak self] in
             guard let self=self else{return}
             self.cups.swapAt(a,b);self.drawCups();self.animateCupSwap(remainingSwaps-1)
@@ -407,7 +418,7 @@ final class SpecialGameScene: ArenaScene {
         if bots>0 && botTick>0.55 {
             botTick=0
             for id in humans..<count {
-                if game==30 && turn==id,let pick=remaining.randomElement(){chooseTooth(pick)}
+                if game==30 && turn==id && phase==0 && elapsed>=botTurnReady,let pick=remaining.randomElement(){chooseTooth(pick)}
                 if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=targetSeconds+Double.random(in:-0.8...0.8) {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
@@ -444,15 +455,21 @@ final class SpecialGameScene: ArenaScene {
             if alive[$0] != alive[$1] {return alive[$0]}
             return scores[$0] == scores[$1] ? $0<$1:scores[$0]>scores[$1]
         }
-        Store.shared.record(original(order[0]))
+        let draw=[32,34,36,37,38].contains(game) && scores.prefix(count).allSatisfy{$0==0}
+        presentVictory(at:draw ? []:[zone(order[0])],draw:draw){[weak self] in
+            self?.showFinished(order:order,draw:draw)
+        }
+    }
+    private func showFinished(order:[Int],draw:Bool){
+        if draw {Store.shared.recordDraw()} else {Store.shared.record(original(order[0]))}
         if let tournament=tournament {
-            tournament.award(order)
+            tournament.award(order,draw:draw)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
             controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:tournament.lastOrder))
         } else {
             let shade=SKShapeNode(rectOf:CGSize(width:580,height:290),cornerRadius:25)
             shade.fillColor = .black.withAlphaComponent(0.96);shade.strokeColor = .systemYellow;shade.zPosition=30;addChild(shade)
-            let title=label("🏆 \(player(order[0]))",at:CGPoint(x:0,y:100),size:25,color:.systemYellow);title.zPosition=31
+            let title=label(draw ? "НИЧЬЯ":"🏆 \(player(order[0]))",at:CGPoint(x:0,y:100),size:25,color:.systemYellow);title.zPosition=31
             for (rank,id) in order.enumerated(){
                 let detail:String
                 if game==33 {detail=String(format:"%.2f с • ошибка %.2f с",response[id],abs(response[id]-targetSeconds))}

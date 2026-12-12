@@ -44,12 +44,27 @@ class ArenaScene: SKScene {
             star.run(.repeatForever(.sequence([.fadeAlpha(to:0.1,duration:1.2),.fadeAlpha(to:0.8,duration:1.2)])))
         }
     }
+    func presentVictory(at positions:[CGPoint],draw:Bool,completion:@escaping()->Void){
+        let points=draw ? [CGPoint(x:0,y:0)]:positions
+        for point in points {
+            let title=label(draw ? "НИЧЬЯ":"WINNER!",at:CGPoint(x:point.x,y:min(130,point.y+43)),size:27,color:.systemYellow)
+            title.zPosition=50;title.setScale(0.2)
+            title.run(.sequence([.group([.scale(to:1.3,duration:0.35),.fadeIn(withDuration:0.35)]),.scale(to:1,duration:0.2)]))
+            for i in 0..<8 {
+                let spark=SKShapeNode(circleOfRadius:3);spark.fillColor=SKColor.players[i%4];spark.strokeColor = .clear
+                spark.position=point;spark.zPosition=49;addChild(spark)
+                let angle=CGFloat(i)*(.pi/4)
+                spark.run(.sequence([.group([.moveBy(x:cos(angle)*62,y:sin(angle)*40,duration:0.7),.fadeOut(withDuration:0.7)]),.removeFromParent()]))
+            }
+        }
+        run(.sequence([.wait(forDuration:4),.run(completion)]))
+    }
 }
 
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.2 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.3 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
@@ -234,8 +249,9 @@ final class TournamentSetupScene: ArenaScene {
     }
     private func startTournament(_ games:[Int]){
         guard games.count==count else{return}
-        let tournament=Tournament(games:games,humans:humans,bots:bots)
-        controller?.startGame(games[0],humans:humans,bots:bots,tournament:tournament)
+        let teamBots=humans==3 && bots==0 && games.contains(1) ? 1:bots
+        let tournament=Tournament(games:games,humans:humans,bots:teamBots)
+        controller?.startGame(games[0],humans:humans,bots:teamBots,tournament:tournament)
     }
     private func animateRandom(){
         randomSelecting=true;buttons.removeAll();removeAllChildren()
@@ -293,7 +309,24 @@ final class Tournament {
         round += 1
         let leaders=ArenaRules.leaders(scores,count:humans+bots)
         if round == games.count && leaders.count > 1 {
-            let unused=MiniGame.all.indices.filter{!games.contains($0)}
+            let unused=MiniGame.all.indices.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
+            games.append((unused.isEmpty ? Array(MiniGame.all.indices):unused).randomElement()!)
+            activeIDs=leaders.sorted{($0<humans) && !($1<humans)}
+        }
+    }
+    func awardTeams(_ winning:[Int],order:[Int],draw:Bool){
+        lastDraw=draw;lastAwards=[Int](repeating:0,count:4)
+        lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
+        if !draw {
+            let points=ArenaRules.awards(humans+bots).first ?? 0
+            for local in winning where activeIDs.indices.contains(local) {
+                let id=activeIDs[local];scores[id]+=points;lastAwards[id]=points
+            }
+        }
+        round+=1
+        let leaders=ArenaRules.leaders(scores,count:humans+bots)
+        if round==games.count && leaders.count>1 {
+            let unused=MiniGame.all.indices.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
             games.append((unused.isEmpty ? Array(MiniGame.all.indices):unused).randomElement()!)
             activeIDs=leaders.sorted{($0<humans) && !($1<humans)}
         }

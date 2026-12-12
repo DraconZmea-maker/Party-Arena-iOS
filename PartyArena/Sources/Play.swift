@@ -34,6 +34,7 @@ final class PlayScene: ArenaScene {
     private var memoryProgress = [Int](repeating:0,count:4)
     private var countdown:SKLabelNode?
     private var hud:SKLabelNode?
+    private var soccerClock:SKLabelNode?
     private var overlay:[SKNode] = []
     private var tiles:[Int:Int] = [:]
     private var phase = 0
@@ -69,6 +70,7 @@ final class PlayScene: ArenaScene {
         background(); drawArena(); setupPlayers(); setupGame()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:166),size:23,color:.systemYellow)
         hud = label("",at:CGPoint(x:0,y:140),size:15)
+        if game==1 {soccerClock=label("",at:CGPoint(x:-340,y:140),size:14,color:.systemYellow)}
         label(game==30 ? "По очереди нажимайте на зубы" : "Джойстик — двигаться • касание второй рукой — действие",at:CGPoint(x:0,y:-175),size:11,color:.lightGray)
         let pause = label("Ⅱ",at:CGPoint(x:338,y:157),size:27,name:"pause");pause.zPosition = 20
         countdown = label(MiniGame.all[game].rule,at:CGPoint(x:0,y:9),size:20,color:.white)
@@ -467,7 +469,10 @@ final class PlayScene: ArenaScene {
         for id in fighters.indices where fighters[id].alive {ArenaArt.animateActor(fighters[id].node,velocity:fighters[id].velocity,time:elapsed)}
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha = 0.25}}
         hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
-        if game==1 {hud?.text="\(Int(clock)) с     КРАСНЫЙ + ЖЁЛТЫЙ  \(teamGoals[0]) : \(teamGoals[1])  СИНИЙ + ЗЕЛЁНЫЙ"}
+        if game==1 {
+            hud?.text="КРАСНЫЙ + ЖЁЛТЫЙ  \(teamGoals[0]) : \(teamGoals[1])  СИНИЙ + ЗЕЛЁНЫЙ"
+            soccerClock?.text="\(Int(clock)) с"
+        }
         if game==24 {hud?.text = elapsed<signal ? "Запомни: \(memoryPattern.map{["←","→","↑","↓"][$0]}.joined(separator:"  "))" : "Повтори касаниями: \(memoryPattern.count) шагов"}
         if game==31 {hud?.text = elapsed<signal ? "Жди зелёный..." : "🟢 НАЖМИ!"}
         if game==7 && potatoPauseRemaining>0 {return}

@@ -7,7 +7,10 @@ precondition(ArenaRules.scorelessDraw([0,0,0,0],living:4,timedOut:true))
 precondition(!ArenaRules.scorelessDraw([0,0],living:1,timedOut:true))
 precondition(!ArenaRules.scorelessDraw([0,1],living:2,timedOut:true))
 precondition((1...5).map(ArenaRules.memoryLength)==[4,5,6,7,8])
-checks+=5
+precondition(ArenaRules.teamAwards(4,winners:[0,3],draw:false)==[3,0,0,3])
+precondition(ArenaRules.teamAwards(4,winners:[0,3],draw:true)==[0,0,0,0])
+precondition(ArenaRules.teamAwards(2,winners:[1],draw:false)==[0,2])
+checks+=8
 for game in [3,6] {
     for _ in 0..<100 {
         for count in 2...4 {

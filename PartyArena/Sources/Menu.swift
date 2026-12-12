@@ -318,9 +318,9 @@ final class Tournament {
         lastDraw=draw;lastAwards=[Int](repeating:0,count:4)
         lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
         if !draw {
-            let points=ArenaRules.awards(humans+bots).first ?? 0
-            for local in winning where activeIDs.indices.contains(local) {
-                let id=activeIDs[local];scores[id]+=points;lastAwards[id]=points
+            let awards=ArenaRules.teamAwards(activeIDs.count,winners:winning,draw:draw)
+            for local in awards.indices where activeIDs.indices.contains(local) {
+                let id=activeIDs[local];scores[id]+=awards[local];lastAwards[id]=awards[local]
             }
         }
         round+=1

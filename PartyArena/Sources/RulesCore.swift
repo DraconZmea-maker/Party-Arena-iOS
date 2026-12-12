@@ -7,6 +7,11 @@ enum ArenaRules {
         timedOut && living>1 && scores.allSatisfy{$0==0}
     }
     static func memoryLength(_ round:Int)->Int {max(1,round)+3}
+    static func teamAwards(_ count:Int,winners:[Int],draw:Bool)->[Int]{
+        guard count>=2 && count<=4 else{return []}
+        let points=awards(count)[0]
+        return (0..<count).map{!draw && winners.contains($0) ? points:0}
+    }
     static func awards(_ count:Int)->[Int]{count==2 ? [2,0]:count==3 ? [3,2,0]:[3,2,1,0]}
     static func leaders(_ scores:[Int],count:Int)->[Int]{
         guard count>0 else{return []}

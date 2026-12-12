@@ -106,7 +106,7 @@ final class SpecialGameScene: ArenaScene {
         botTurnReady=elapsed+3
     }
     private func chooseTooth(_ i:Int){
-        guard phase==0,remaining.remove(i) != nil else{return}
+        guard !ended,phase==0,remaining.remove(i) != nil else{return}
         childNode(withName:"tooth\(i)")?.run(.sequence([.moveBy(x:0,y:i<6 ? 20:-20,duration:0.15),.scale(to:0.14,duration:0.15),.removeFromParent()]))
         if i==bad {
             phase=1
@@ -169,7 +169,7 @@ final class SpecialGameScene: ArenaScene {
         for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[original(id)]){[weak self] in self?.stopTimer(id)}}
     }
     private func stopTimer(_ id:Int){
-        guard !submitted[id] else{return}
+        guard !ended,!submitted[id] else{return}
         submitted[id]=true;response[id]=elapsed
         if submitted.prefix(count).allSatisfy({$0}) {finish()}
         else {heading(String(format:"Задание: %.2f с • остановилось %d/%d",targetSeconds,submitted.prefix(count).filter{$0}.count,count))}
@@ -186,7 +186,7 @@ final class SpecialGameScene: ArenaScene {
         heading("Ход: \(player(turn)) • сундуков: \(remaining.count)")
     }
     private func chooseChest(_ id:Int){
-        guard remaining.remove(id) != nil else{return}
+        guard !ended,remaining.remove(id) != nil else{return}
         scores[turn]=max(0,scores[turn]+loot[id])
         for child in children where child.name=="chest\(id)" {child.removeFromParent()}
         let x=CGFloat(id%6)*91-227,y=CGFloat(id/6)*82-48
@@ -205,6 +205,7 @@ final class SpecialGameScene: ArenaScene {
         heading("Этап \(round+1) • ход: \(player(turn))")
     }
     private func chooseBridge(_ id:Int){
+        guard !ended else{return}
         if id==bad {
             alive[turn]=false
             childNode(withName:"bridge\(id)")?.run(.sequence([.rotate(byAngle:1.0,duration:0.25),.fadeOut(withDuration:0.25)]))
@@ -228,7 +229,7 @@ final class SpecialGameScene: ArenaScene {
         heading("Ход: \(player(turn)) • пар: \(found.count/2)/15")
     }
     private func flip(_ id:Int){
-        guard !found.contains(id) && !opened.contains(id) && opened.count<2 else{return}
+        guard !ended && !found.contains(id) && !opened.contains(id) && opened.count<2 else{return}
         let position=childNode(withName:"card\(id)")?.position ?? .zero
         opened.append(id);seen[id]=cards[id]
         let anim=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)
@@ -293,7 +294,7 @@ final class SpecialGameScene: ArenaScene {
         }]))
     }
     private func chooseCup(_ pos:Int){
-        guard !submitted[turn] else{return}
+        guard !ended,!submitted[turn] else{return}
         answers[turn]=pos;submitted[turn]=true
         if submitted.prefix(count).allSatisfy({$0}) {scoreCups()} else {advanceTurn();heading("Выбор сохранён • ход: \(player(turn))")}
     }
@@ -317,7 +318,7 @@ final class SpecialGameScene: ArenaScene {
         phase=0;beeSpawn=0;beeTick=0
     }
     private func beeAnswer(_ id:Int){
-        guard !submitted[turn] else{return}
+        guard !ended,!submitted[turn] else{return}
         answers[turn]=id;response[turn]=elapsed;submitted[turn]=true
         if submitted.prefix(count).allSatisfy({$0}) {finish()} else {advanceTurn();heading("Ответ принят • ход: \(player(turn))")}
     }

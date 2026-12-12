@@ -11,6 +11,8 @@ final class CourseScene: ArenaScene {
     private var racePoints:[CGPoint]=[]
     private var done=false
     private var activeSticks:[ObjectIdentifier:Int]=[:]
+    private var parkourPits:[CGFloat]=[]
+    private var recovering=Set<Int>()
     private var count:Int {humans+bots}
     private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?,track:Int=0){
@@ -21,7 +23,7 @@ final class CourseScene: ArenaScene {
     override func didMove(to view:SKView){
         background()
         if game==2 {drawTrack()} else {drawParkour()}
-        label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : "ПАРКУР",at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
+        label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : ["ПАРКУР: КАНЬОН","ПАРКУР: ФАБРИКА","ПАРКУР: ЛЁД"][track%3],at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
         hud=label("",at:CGPoint(x:0,y:132),size:14)
         button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         let starts:[CGPoint]=game==2 ?
@@ -75,21 +77,39 @@ final class CourseScene: ArenaScene {
         }
     }
     private func drawParkour(){
-        let ground=SKShapeNode(rectOf:CGSize(width:540,height:220))
-        ground.fillColor = .systemTeal.withAlphaComponent(0.15);ground.strokeColor = .clear
-        ground.zPosition = -2;addChild(ground)
+        let map=track%3
+        parkourPits=map==0 ? [-86,114]:map==1 ? [-117,81]:[-50,147]
+        let sky=SKShapeNode(rectOf:CGSize(width:540,height:220))
+        sky.fillColor = [SKColor.systemOrange,.systemIndigo,.systemCyan][map].withAlphaComponent(0.25)
+        sky.strokeColor = .clear;sky.zPosition = -3;addChild(sky)
+        for i in 0..<18 {
+            let x=CGFloat(i)*30-255
+            guard !parkourPits.contains(where:{abs($0-x)<24}) else{continue}
+            let ground=SKShapeNode(rectOf:CGSize(width:31,height:23))
+            ground.fillColor = map==0 ? .brown:map==1 ? .darkGray:.white
+            ground.strokeColor = map==2 ? .cyan:.black;ground.position=CGPoint(x:x,y:-102)
+            ground.zPosition = -1;addChild(ground)
+        }
         for i in 0..<8 {
             let x=CGFloat(i)*67-220
             let block=SKShapeNode(rectOf:CGSize(width:i%3==0 ? 32:44,height:12),cornerRadius:3)
-            block.position=CGPoint(x:x,y:CGFloat(i%3)*25-102)
+            block.position=CGPoint(x:x,y:CGFloat(i%3)*25-82)
             block.fillColor=i%4==0 ? .systemRed:.systemGray;block.strokeColor = .white
             block.name="obstacle\(i)";addChild(block)
+            if i%4==0 {
+                let spike=SKShapeNode(circleOfRadius:8);spike.fillColor = .orange;spike.strokeColor = .white
+                spike.position=CGPoint(x:x,y:block.position.y+13);addChild(spike)
+            }
             if i%3==1 {
                 let flag=SKShapeNode(rectOf:CGSize(width:3,height:45))
                 flag.position=CGPoint(x:x+20,y:-66);flag.fillColor = .systemGreen;flag.strokeColor = .clear
                 addChild(flag)
             }
         }
+        let moving=SKShapeNode(rectOf:CGSize(width:42,height:9),cornerRadius:4)
+        moving.fillColor = .systemYellow;moving.strokeColor = .white
+        moving.position=CGPoint(x:parkourPits[1],y:-28);moving.zPosition=2;addChild(moving)
+        moving.run(.repeatForever(.sequence([.moveBy(x:0,y:25,duration:1.1),.moveBy(x:0,y:-25,duration:1.1)])))
         let finish=SKShapeNode(rectOf:CGSize(width:8,height:205))
         finish.position=CGPoint(x:245,y:0);finish.fillColor = .systemYellow;finish.strokeColor = .clear
         addChild(finish)
@@ -180,15 +200,27 @@ final class CourseScene: ArenaScene {
         }
     }
     private func runParkour(_ id:Int,_ dt:Double){
+        if recovering.contains(id){return}
         let p=cars[id].position
         if id>=humans {
             steering[id].dx=1
-            if Int(p.x+240)%65<20 && jump[id]<=0 {jump[id]=0.7}
+            let obstacleAhead=(0..<8).contains{let x=CGFloat($0)*67-220;return x-p.x>0 && x-p.x<40}
+            let pitAhead=parkourPits.contains{$0-p.x>0 && $0-p.x<43}
+            if (obstacleAhead || pitAhead) && jump[id]<=0 {jump[id]=0.7}
         }
         let speed:CGFloat=130
         cars[id].position.x+=steering[id].dx*speed*CGFloat(dt)
         jump[id]=max(0,jump[id]-dt)
         cars[id].position.y = -70+CGFloat(sin((0.7-jump[id])/0.7 * .pi))*52*(jump[id]>0 ? 1:0)
+        if parkourPits.contains(where:{abs(cars[id].position.x-$0)<20}) && jump[id]<=0 {
+            recovering.insert(id);steering[id] = .zero
+            cars[id].run(.sequence([.moveBy(x:0,y:-110,duration:0.28),.wait(forDuration:0.2),.run{[weak self] in
+                guard let self=self else{return}
+                self.cars[id].position=CGPoint(x:self.checkpoints[id],y:-70)
+                self.recovering.remove(id)
+            }]))
+            return
+        }
         for i in 0..<8 {
             let x=CGFloat(i)*67-220
             if abs(cars[id].position.x-x)<14 && jump[id]<=0 {

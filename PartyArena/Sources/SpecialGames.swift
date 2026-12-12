@@ -237,7 +237,7 @@ final class SpecialGameScene: ArenaScene {
         anim.run(.sequence([.scaleX(to:0.02,duration:0.13),.run{[weak self] in self?.drawCards()},.scaleX(to:1,duration:0.13),.removeFromParent()]))
         if opened.count==2 {
             let first=opened[0],second=opened[1]
-            run(.sequence([.wait(forDuration:3),.run{[weak self] in
+            run(.sequence([.wait(forDuration:3.26),.run{[weak self] in
                 guard let self=self,!self.ended else{return}
                 if self.cards[first]==self.cards[second] {
                     self.scores[self.turn]+=1;self.found.insert(first);self.found.insert(second)

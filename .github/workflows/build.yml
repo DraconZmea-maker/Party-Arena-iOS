@@ -26,6 +26,25 @@ jobs:
         run: |
           swiftc PartyArena/Sources/RulesCore.swift Tests/main.swift -o /tmp/arena-rules-check
           /tmp/arena-rules-check
+      - name: Smoke launch 39 games in simulator
+        run: |
+          xcodebuild -project PartyArena.xcodeproj -scheme PartyArena -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim-build CODE_SIGNING_ALLOWED=NO build
+          DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone [^(]*\(([0-9A-F-]{36})\).*/\1/p' | head -1)
+          test -n "$DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" sim-build/Build/Products/Debug-iphonesimulator/PartyArena.app
+          for GAME in $(seq 0 38); do
+            SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS=1 SIMCTL_CHILD_ARENA_SMOKE_BOTS=3 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
+            sleep 1
+            xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
+          done
+          for PEOPLE in 2 3 4; do
+            SIMCTL_CHILD_ARENA_SMOKE_GAME=1 SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS=0 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
+            sleep 1
+            xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
+          done
+          echo 'PASS: 39 simulator scene launches and 3 football group layouts'
       - name: Package and verify
         run: |
           mkdir -p dist/Payload

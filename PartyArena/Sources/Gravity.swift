@@ -5,18 +5,16 @@ struct GravityCourse {
     let requiredCeiling:[Bool]
     let speed:CGFloat
     var length:CGFloat {CGFloat(requiredCeiling.count+2)*105}
-    static let levels:[GravityCourse]=[
-        .init(requiredCeiling:[false,true,false],speed:96),
-        .init(requiredCeiling:[true,false,true,false],speed:98),
-        .init(requiredCeiling:[false,true,true,false,true],speed:100),
-        .init(requiredCeiling:[true,true,false,false,true,false],speed:103),
-        .init(requiredCeiling:[false,true,false,true,false,true],speed:106),
-        .init(requiredCeiling:[true,false,false,true,true,false,true],speed:109),
-        .init(requiredCeiling:[false,true,false,true,false,true,false],speed:130),
-        .init(requiredCeiling:[true,true,false,true,false,false,true,true],speed:116),
-        .init(requiredCeiling:[false,true,false,true,false,true,false,true,false],speed:121),
-        .init(requiredCeiling:[true,false,true,true,false,true,false,false,true,true],speed:125)
-    ]
+    static let themes=["Зелёные холмы","Космическая станция","Пустыня","Ледяные пещеры","Вулкан","Футуристический город"]
+    static let levels:[GravityCourse] = (0..<30).map { index in
+        let theme=index/5,stage=index%5
+        let gates=4+stage+theme
+        let pattern=(0..<gates).map { step in
+            // Every track has a safe floor start and enough travel between switches.
+            step==0 ? false : ((step+theme+stage/2)%3 != 0)
+        }
+        return GravityCourse(requiredCeiling:pattern,speed:CGFloat(91+stage*5+theme*3))
+    }
     func gate(_ index:Int)->CGFloat {CGFloat(index+1)*105+100}
 }
 
@@ -26,23 +24,29 @@ final class GravityLevelScene:ArenaScene {
         self.humans=humans;self.bots=bots;super.init(size:size,controller:controller)
     }
     required init?(coder:NSCoder){fatalError()}
-    override func didMove(to view:SKView){
-        background()
-        label("ГРАВИТАЦИЯ • ВЫБЕРИ УРОВЕНЬ",at:CGPoint(x:0,y:150),size:26,color:.systemYellow)
-        for id in 0..<10 {
-            let row=id/5,col=id%5
-            button("УРОВЕНЬ \(id+1)",at:CGPoint(x:CGFloat(col)*144-288,y:CGFloat(1-row)*100-45),width:132,color:SKColor(hue:CGFloat(id)/14+0.46,saturation:0.76,brightness:0.75,alpha:1)) {[weak self] in
+    private var page=0
+    override func didMove(to view:SKView){draw()}
+    private func draw(){
+        removeAllChildren();buttons.removeAll();background()
+        label("ГРАВИТАЦИЯ • 30 УРОВНЕЙ",at:CGPoint(x:0,y:160),size:25,color:.systemYellow)
+        label(GravityCourse.themes[page],at:CGPoint(x:0,y:126),size:20)
+        for stage in 0..<5 {
+            let id=page*5+stage
+            button("УРОВЕНЬ \(id+1)",at:CGPoint(x:CGFloat(stage)*145-290,y:0),width:135,color:SKColor(hue:CGFloat(page)/6,saturation:0.75,brightness:0.8,alpha:1)) {[weak self] in
                 self?.controller?.startGame(35,humans:self?.humans ?? 1,bots:self?.bots ?? 0,track:id)
             }
         }
-        button("НАЗАД",at:CGPoint(x:0,y:-154),width:150){[weak self] in self?.controller?.openMenu()}
+        button("◀",at:CGPoint(x:-150,y:-110),width:80){[weak self] in self?.page=(self!.page+5)%6;self?.draw()}
+        label("\(page+1) / 6",at:CGPoint(x:0,y:-110),size:17)
+        button("▶",at:CGPoint(x:150,y:-110),width:80){[weak self] in self?.page=(self!.page+1)%6;self?.draw()}
+        button("НАЗАД",at:CGPoint(x:0,y:-160),width:150){[weak self] in self?.controller?.openMenu()}
     }
 }
 
 final class GravityScene:ArenaScene {
     let humans:Int,bots:Int,tournament:Tournament?,level:Int
     private var count:Int {humans+bots}
-    private var course:GravityCourse {GravityCourse.levels[level%10]}
+    private var course:GravityCourse {GravityCourse.levels[level%GravityCourse.levels.count]}
     private var lanes:[SKNode]=[],actors:[SKNode]=[]
     private var progress=Array(repeating:CGFloat.zero,count:4)
     private var vertical=Array(repeating:CGFloat(-16),count:4)
@@ -63,24 +67,33 @@ final class GravityScene:ArenaScene {
     private func laneY(_ id:Int)->CGFloat {CGFloat(count-1)*31-CGFloat(id)*62}
     override func didMove(to view:SKView){
         backgroundColor=SKColor(red:0.11,green:0.21,blue:0.42,alpha:1)
-        label("ГРАВИТАЦИЯ • УРОВЕНЬ \(level+1)",at:CGPoint(x:0,y:160),size:25,color:.systemYellow)
-        hud=label("Касание своей полосы меняет гравитацию",at:CGPoint(x:0,y:137),size:14)
+        label("\(GravityCourse.themes[level/5]) • УРОВЕНЬ \(level+1)",at:CGPoint(x:0,y:160),size:25,color:.systemYellow)
+        hud=label(humans==1 ? "Касание свободной зоны меняет гравитацию" : "Коснись своего джойстика для смены гравитации",at:CGPoint(x:0,y:137),size:14)
         button("МЕНЮ",at:CGPoint(x:330,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         for id in 0..<count {
             let y=laneY(id)
             let frame=SKShapeNode(rectOf:CGSize(width:656,height:58),cornerRadius:5)
             frame.position=CGPoint(x:0,y:y);frame.fillColor=SKColor(red:0.28,green:0.56,blue:0.74,alpha:1)
             frame.strokeColor=SKColor.players[player(id)];frame.lineWidth=2;addChild(frame)
+            if id<humans && humans>1 {
+                let stick=SKShapeNode(circleOfRadius:24)
+                stick.fillColor=SKColor.players[player(id)].withAlphaComponent(0.32)
+                stick.strokeColor=SKColor.players[player(id)];stick.lineWidth=3
+                stick.position=CGPoint(x:-357,y:y);stick.zPosition=10;addChild(stick)
+                let center=SKShapeNode(circleOfRadius:10);center.fillColor=SKColor.players[player(id)]
+                center.strokeColor = .white;stick.addChild(center)
+            }
             let mask=SKShapeNode(rectOf:CGSize(width:650,height:53));mask.fillColor = .white;mask.position.y=y
             let crop=SKCropNode();crop.maskNode=mask;addChild(crop)
             let lane=SKNode();lane.position=CGPoint(x:-302,y:y);crop.addChild(lane);lanes.append(lane)
             let sky=SKShapeNode(rectOf:CGSize(width:course.length+150,height:48))
-            sky.fillColor=SKColor(red:0.38+CGFloat(level%3)*0.08,green:0.66,blue:0.85,alpha:1)
+            let palettes:[SKColor]=[.systemGreen,.systemIndigo,.systemOrange,.cyan,.systemRed,.systemPurple]
+            sky.fillColor=palettes[level/5].withAlphaComponent(0.65)
             sky.strokeColor = .clear;sky.position.x=course.length/2;sky.zPosition = -2;lane.addChild(sky)
             for x in stride(from:CGFloat(0),through:course.length,by:55) {
                 for yy in [-24.0,24.0] {
                     let platform=SKShapeNode(rectOf:CGSize(width:53,height:6),cornerRadius:2)
-                    platform.fillColor=level%2==0 ? .systemTeal:.systemPurple
+                    platform.fillColor=[SKColor.systemGreen,.systemGray,.systemBrown,.systemCyan,.systemOrange,.systemPurple][level/5]
                     platform.strokeColor = .white.withAlphaComponent(0.7)
                     platform.position=CGPoint(x:x,y:CGFloat(yy));lane.addChild(platform)
                 }
@@ -107,8 +120,12 @@ final class GravityScene:ArenaScene {
         guard started && !ended else{return}
         for touch in touches {
             let p=touch.location(in:self)
-            guard p.y<122 && p.y > -155 && abs(p.x)<326 else{continue}
-            if let id=(0..<humans).min(by:{abs(laneY($0)-p.y)<abs(laneY($1)-p.y)}),abs(laneY(id)-p.y)<29 {flip(id)}
+            if p.x>280 && p.y>130 {controller?.openMenu();continue}
+            if humans==1 {
+                if p.y<125 && p.y > -155 {flip(0)}
+            } else if abs(p.x+357)<29,let id=(0..<humans).min(by:{abs(laneY($0)-p.y)<abs(laneY($1)-p.y)}),abs(laneY(id)-p.y)<29 {
+                flip(id)
+            }
         }
     }
     private func flip(_ id:Int){
@@ -126,7 +143,7 @@ final class GravityScene:ArenaScene {
             let distance=course.speed*CGFloat(dt)
             if id>=humans,let gate=course.requiredCeiling.indices.first(where:{course.gate($0)>old}) {
                 let required=course.requiredCeiling[gate]
-                if ceiling[id] != required && course.gate(gate)-old<CGFloat(38+level*2) && elapsed>=botReady[id] {
+                if ceiling[id] != required && course.gate(gate)-old<course.speed*0.32+16 && elapsed>=botReady[id] {
                     if Double.random(in:0...1)<[0.86,0.93,0.98][Store.shared.difficulty%3] {flip(id)}
                     botReady[id]=elapsed+Double.random(in:0.28...0.46)
                 }

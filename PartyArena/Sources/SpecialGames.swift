@@ -308,9 +308,9 @@ final class SpecialGameScene: ArenaScene {
         run(.sequence([.wait(forDuration:1.4),.run{[weak self] in self?.phase=1;self?.shuffleCups()}]))
     }
     private func startBees(){
-        bees=(0..<4).map{_ in Int.random(in:1...20)}
+        bees=(0..<4).map{_ in Int.random(in:1...30)}
         while Set(bees).filter({$0==bees.max()}).count>1 || bees.filter({$0==bees.max()}).count>1 {
-            bees=(0..<4).map{_ in Int.random(in:1...20)}
+            bees=(0..<4).map{_ in Int.random(in:1...30)}
         }
         beeFlight=bees.enumerated().flatMap{Array(repeating:$0.offset,count:$0.element)}.shuffled()
         botBeeCount=[[Int]](repeating:[0,0,0,0],count:4)
@@ -399,9 +399,19 @@ final class SpecialGameScene: ArenaScene {
             beeTick+=dt
             if phase==0 && beeSpawn<beeFlight.count && beeTick>Double.random(in:0.07...0.16) {
                 beeTick=0;let hive=beeFlight[beeSpawn]
-                let bee=symbol("•",CGFloat.random(in:-320...320),-125,18,"bee")
-                bee.fontColor = .systemYellow
-                bee.run(.sequence([.move(to:CGPoint(x:CGFloat(hive)*144-216,y:0),duration:Double.random(in:0.35...0.85)),.removeFromParent()]))
+                let bee=SKNode();bee.name="bee";bee.position=CGPoint(x:CGFloat.random(in:-320...320),y:-125);addChild(bee)
+                let body=SKShapeNode(ellipseOf:CGSize(width:13,height:9));body.fillColor = .systemYellow;body.strokeColor = .black;body.lineWidth=1;bee.addChild(body)
+                for x in [-3.0,2.0] {let band=SKShapeNode(rectOf:CGSize(width:2,height:8));band.fillColor = .black;band.strokeColor = .clear;band.position.x=CGFloat(x);bee.addChild(band)}
+                let head=SKShapeNode(circleOfRadius:4);head.fillColor = .systemYellow;head.strokeColor = .black;head.position.x=7;bee.addChild(head)
+                let eye=SKShapeNode(circleOfRadius:1);eye.fillColor = .black;eye.strokeColor = .clear;eye.position=CGPoint(x:9,y:1);bee.addChild(eye)
+                for x in [4.0,7.0] {
+                    let wing=SKShapeNode(ellipseOf:CGSize(width:6,height:8));wing.fillColor = .white.withAlphaComponent(0.82);wing.strokeColor = .cyan
+                    wing.position=CGPoint(x:CGFloat(x)-5,y:7);bee.addChild(wing)
+                    wing.run(.repeatForever(.sequence([.scaleY(to:0.45,duration:0.09),.scaleY(to:1,duration:0.09)])))
+                }
+                let destination=CGPoint(x:CGFloat(hive)*144-216+CGFloat.random(in:-14...14),y:CGFloat.random(in:-13...13))
+                bee.xScale=destination.x<bee.position.x ? -1:1
+                bee.run(.sequence([.move(to:destination,duration:Double.random(in:0.5...1.2)),.removeFromParent()]))
                 for id in humans..<count {
                     let accuracy=[0.64,0.82,0.96][Store.shared.difficulty%3]
                     if Double.random(in:0...1)<accuracy {botBeeCount[id][hive]+=1}
@@ -483,7 +493,7 @@ final class SpecialGameScene: ArenaScene {
             for (rank,id) in order.enumerated(){
                 let detail:String
                 if game==33 {detail=String(format:"%.2f с • ошибка %.2f с",response[id],abs(response[id]-targetSeconds))}
-                else if game==31 || game==23 {detail=response[id]>=100 ? "ФАЛЬСТАРТ / без ответа":String(format:"%.0f мс",response[id]*1000)}
+                else if game==31 || game==23 {detail=response[id]>=100 ? "ФАЛЬСТАРТ / без ответа":String(format:"%.3f с",response[id]).replacingOccurrences(of:".",with:",")}
                 else {detail="\(scores[id]) очков"}
                 let line=label("\(rank+1). \(player(id)) • \(detail)",at:CGPoint(x:0,y:55-CGFloat(rank)*35),size:17)
                 line.zPosition=31

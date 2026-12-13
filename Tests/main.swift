@@ -41,8 +41,8 @@ for _ in 0..<100 {
         checks+=1
     }
 }
-precondition([0,10,20,30,40,60].map{ArenaRules.laserCount(Double($0))}==[1,2,3,4,5,5])
-precondition(ArenaRules.laserSpeed(40)==2)
+precondition([0,10,20,30,40,60].map{ArenaRules.laserCount(Double($0))}==[1,2,3,4,4,4])
+precondition(ArenaRules.laserSpeed(40)==1.75)
 precondition(ArenaRules.laserHit(CGPoint(x:10,y:0),angle:0,offset:10))
 precondition(!ArenaRules.laserHit(CGPoint(x:40,y:0),angle:0,offset:10))
 let aim=ArenaRules.projectileDirection(from:.zero,to:CGPoint(x:100,y:0),velocity:.zero,lead:0,error:0)
@@ -58,7 +58,10 @@ for _ in 0..<100 {
     let cards=ArenaRules.shuffledPairs()
     precondition(cards.count==30 && (0..<15).allSatisfy{value in cards.filter{$0==value}.count==2})
     for rounds in [3,5,7,10] {
-        let selection=ArenaRules.tournamentGames(rounds,from:0..<39)
+        let available=(0..<39).filter{$0 != 9 && $0 != 20}
+        precondition(available.count==37)
+        let selection=ArenaRules.tournamentGames(rounds,from:available)
+        precondition(!selection.contains(9) && !selection.contains(20))
         precondition(selection.count==rounds && Set(selection).count==rounds)
     }
     checks+=1

@@ -51,7 +51,7 @@ enum ArenaRules {
         default:return [CGPoint(x:-48,y:48),CGPoint(x:48,y:48),CGPoint(x:-48,y:-48),CGPoint(x:48,y:-48)]
         }
     }
-    static func laserCount(_ seconds:Double)->Int {min(5,max(1,Int(max(0,seconds)/10)+1))}
+    static func laserCount(_ seconds:Double)->Int {min(4,max(1,Int(max(0,seconds)/10)+1))}
     static func laserSpeed(_ seconds:Double)->CGFloat {CGFloat(1+0.25*Double(laserCount(seconds)-1))}
     static func laserHit(_ point:CGPoint,angle:CGFloat,offset:CGFloat)->Bool {
         let normal=abs(point.x*cos(angle)+point.y*sin(angle)-offset)
@@ -65,6 +65,7 @@ enum ArenaRules {
     }
     static func botShotInterval()->ClosedRange<Double> {0.62...1.15}
     static func tournamentGames(_ count:Int,from games:Range<Int>)->[Int]{Array(games.shuffled().prefix(count))}
+    static func tournamentGames(_ count:Int,from games:[Int])->[Int]{Array(games.shuffled().prefix(count))}
     static func tournamentSlots(_ count:Int)->[CGRect]{
         let rows:[Int]
         switch count {case 3:rows=[3];case 5:rows=[3,2];case 7:rows=[4,3];default:rows=[5,5]}

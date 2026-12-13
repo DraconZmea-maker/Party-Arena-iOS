@@ -23,7 +23,7 @@ final class GameController: UIViewController {
         viewSK.ignoresSiblingOrder = true
         let env=ProcessInfo.processInfo.environment
         if env["ARENA_SMOKE_ALL"]=="1" {smokeAllScenes()}
-        else if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.all.indices.contains(index) {
+        else if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.availableIDs.contains(index) {
             let people=min(4,max(1,Int(env["ARENA_SMOKE_HUMANS"] ?? "1") ?? 1))
             let bots=min(4-people,max(0,Int(env["ARENA_SMOKE_BOTS"] ?? "0") ?? 0))
             startGame(index,humans:people,bots:bots,track:index==35 ? 0:nil)
@@ -43,9 +43,9 @@ final class GameController: UIViewController {
         var next=0
         Timer.scheduledTimer(withTimeInterval:1.2,repeats:true){[weak self] timer in
             guard let self=self else{timer.invalidate();return}
-            if next>=42 {timer.invalidate();return}
-            if next<39 {self.startGame(next,humans:1,bots:3,track:next==35 ? 0:nil)}
-            else {self.startGame(1,humans:next-37,bots:0)}
+            if next>=40 {timer.invalidate();return}
+            if next<MiniGame.availableIDs.count {let id=MiniGame.availableIDs[next];self.startGame(id,humans:1,bots:3,track:id==35 ? 0:nil)}
+            else {self.startGame(1,humans:next-35,bots:0)}
             next+=1
             UserDefaults.standard.set(next,forKey:"smokeScenesCompleted")
         }
@@ -57,7 +57,7 @@ final class GameController: UIViewController {
         if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==35 {
             if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
-            else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:track ?? Int.random(in:0..<10)))}
+            else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:track ?? Int.random(in:0..<GravityCourse.levels.count)))}
         }
         else if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
@@ -71,6 +71,8 @@ struct MiniGame {
     let title: String
     let rule: String
     let symbol: String
+    // Keep old IDs for existing saved statistics and achievements.
+    static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 20 }
     static func stableID(_ index:Int)->String {
         if index==4 {return "tap_race"}
         if index==35 {return "gravity"}

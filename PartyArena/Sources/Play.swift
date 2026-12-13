@@ -12,6 +12,7 @@ private struct Fighter {
     var trail: [CGPoint] = []
     var human: Bool
     var target = CGPoint.zero
+    var boostUntil = 0.0
 }
 private struct LaserHazard {
     let angle:CGFloat,offset:CGFloat,drift:CGFloat,born:Double
@@ -53,6 +54,8 @@ final class PlayScene: ArenaScene {
     private var potatoLock = 0.0
     private var potatoPauseRemaining=0.0
     private var potatoWinnerPending=false
+    private var speedBonus:SKNode?
+    private var bonusSpawnAt=4.0
     private var placements:[Int] = []
     private var snakeHeadings:[CGVector]=[]
     private var snakeBodies:[[SKShapeNode]]=[]
@@ -67,9 +70,11 @@ final class PlayScene: ArenaScene {
     private let mazeColumns = 13, mazeRows = 5
     private var laserBeams:[LaserHazard]=[]
     private var nextLaserWave=1.8
+    private var laserWave=0
+    private var laserBorder:SKShapeNode?
     private let smokeMetrics=ProcessInfo.processInfo.environment["ARENA_SMOKE_METRICS"]=="1"
     private var smokeBattleRecorded=false
-    private var field:CGRect {game==12 ? CGRect(x:-375,y:-151,width:750,height:302):CGRect(x:-270,y:-125,width:540,height:250)}
+    private var field:CGRect {[5,7,8,12].contains(game) ? CGRect(x:-375,y:-151,width:750,height:302):CGRect(x:-270,y:-125,width:540,height:250)}
     private var participants:Int { min(4,humans+bots) }
     private func original(_ id:Int)->Int{tournament?.activeIDs[id] ?? id}
     private func soccerTeam(_ id:Int)->Int{ArenaRules.soccerTeam(original(id))}
@@ -90,11 +95,24 @@ final class PlayScene: ArenaScene {
         let backdrop = SKShapeNode(rectOf:CGSize(width:590,height:72),cornerRadius:15)
         backdrop.fillColor = .black.withAlphaComponent(0.85);backdrop.strokeColor = .systemYellow;backdrop.position = CGPoint(x:0,y:9);backdrop.zPosition = 19;backdrop.name = "intro";addChild(backdrop)
         countdown?.removeFromParent();backdrop.removeFromParent()
-        beginCountdown { [weak self] in self?.started=true }
+        if game==5 {
+            let warning=label("КРАЁВ КАРТЫ КАСАТЬСЯ НЕЛЬЗЯ!",at:CGPoint(x:0,y:0),size:29,color:.systemRed)
+            warning.zPosition=25
+            run(.sequence([.wait(forDuration:2),.run{[weak self] in
+                warning.removeFromParent()
+                self?.beginCountdown {[weak self] in self?.started=true}
+            }]))
+        } else {beginCountdown { [weak self] in self?.started=true }}
     }
     private func drawArena(){
         addChild(ArenaArt.themedField(mode:game,size:field.size))
         let mode = game
+        if mode==5 || mode==8 {
+            let border=SKShapeNode(rectOf:field.size,cornerRadius:5)
+            border.strokeColor = .systemRed;border.lineWidth=7;border.fillColor = .clear
+            border.zPosition=5;addChild(border)
+            if mode==8 {laserBorder=border}
+        }
         if [3,6].contains(mode) {
             let circle = SKShapeNode(circleOfRadius:113);circle.strokeColor = .white.withAlphaComponent(0.55);circle.lineWidth = 5;circle.fillColor = .clear;addChild(circle)
         }
@@ -417,7 +435,9 @@ final class PlayScene: ArenaScene {
             if game==32 {if turn<humans,let name=node?.name,name.hasPrefix("chest"),let id=Int(name.dropFirst(5)){pickChest(id)};continue}
             let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:60),CGPoint(x:-300,y:60),CGPoint(x:300,y:-105)]
             if let id = (0..<humans).min(by:{distance(corners[$0],point)<distance(corners[$1],point)}),distance(corners[id],point)<CGFloat(70*Store.shared.joystickScale) {
-                inputTouches[ObjectIdentifier(touch)] = (id,corners[id]);updateTouch(touch)
+                if game==10 {fire(id)}
+                inputTouches[ObjectIdentifier(touch)] = (id,corners[id])
+                if game != 10 {updateTouch(touch)}
             } else {
                 let id:Int
                 if humans==1{id=0}
@@ -477,7 +497,7 @@ final class PlayScene: ArenaScene {
             if game==32 && clock<=0 {endGame()}
             return
         }
-        if clock<=0 {endGame();return}
+        if clock<=0 && game != 7 && game != 8 && game != 5 {endGame();return}
         for id in fighters.indices {
             fighters[id].cooldown = max(0,fighters[id].cooldown-dt)
             if !fighters[id].human {bot(id,dt)}
@@ -497,10 +517,10 @@ final class PlayScene: ArenaScene {
                 continue
             }
             let friction:CGFloat = game==6 ? 0.985:game==3 ? 0.74:0.88
-            let speed:CGFloat = [2,19,28].contains(game) ? 118:game==6 ? 92:145
+            let speed:CGFloat = ([2,19,28].contains(game) ? 118:game==6 ? 92:145) * (game==7 && elapsed<fighters[id].boostUntil ? 1.5:1)
             fighters[id].velocity.dx = fighters[id].velocity.dx*friction+fighters[id].input.dx*speed*CGFloat(dt)*5
             fighters[id].velocity.dy = fighters[id].velocity.dy*friction+fighters[id].input.dy*speed*CGFloat(dt)*5
-            let maxSpeed:CGFloat = game==6 ? 175:225
+            let maxSpeed:CGFloat = (game==6 ? 175:225) * (game==7 && elapsed<fighters[id].boostUntil ? 1.5:1)
             let length = hypot(fighters[id].velocity.dx,fighters[id].velocity.dy)
             if length>maxSpeed {fighters[id].velocity.dx *= maxSpeed/length;fighters[id].velocity.dy *= maxSpeed/length}
             let previous=fighters[id].node.position
@@ -526,7 +546,7 @@ final class PlayScene: ArenaScene {
         mechanics(dt)
         for id in fighters.indices where fighters[id].alive {ArenaArt.animateActor(fighters[id].node,velocity:fighters[id].velocity,time:elapsed)}
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha = 0.25}}
-        hud?.text = "\(Int(clock)) с    " + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
+        hud?.text = (game==7 ? "ДИНАМИТ \(max(0,Int(ceil(hazard)))) с    ":"\(max(0,Int(clock))) с    ") + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
         if game==1 {
             hud?.text="КРАСНЫЙ + ЖЁЛТЫЙ  \(teamGoals[0]) : \(teamGoals[1])  СИНИЙ + ЗЕЛЁНЫЙ"
             soccerClock?.text="\(Int(clock)) с"
@@ -534,7 +554,6 @@ final class PlayScene: ArenaScene {
         if game==24 {hud?.text = elapsed<signal ? "Запомни: \(memoryPattern.map{["←","→","↑","↓"][$0]}.joined(separator:"  "))" : "Повтори касаниями: \(memoryPattern.count) шагов"}
         if game==31 {hud?.text = elapsed<signal ? "Жди зелёный..." : "🟢 НАЖМИ!"}
         if game==7 && potatoPauseRemaining>0 {return}
-        if humans==1 && bots>0 && !fighters[0].alive {endGame();return}
         if fighters.filter({$0.alive}).count<=1 && participants>1 {endGame()}
     }
     private func bot(_ id:Int,_ dt:Double){
@@ -822,6 +841,21 @@ final class PlayScene: ArenaScene {
         }
     }
     private func hotPotato(_ dt:Double){
+        if elapsed>=bonusSpawnAt && speedBonus == nil {
+            let bonus=SKNode()
+            let plate=SKShapeNode(circleOfRadius:16);plate.fillColor = .systemYellow;plate.strokeColor = .white;plate.lineWidth=2;bonus.addChild(plate)
+            let bolt=SKShapeNode(path:CGPath(roundedRect:CGRect(x:-5,y:-11,width:10,height:22),cornerWidth:2,cornerHeight:2,transform:nil))
+            bolt.fillColor = .systemOrange;bolt.strokeColor = .white;bolt.lineWidth=1;bolt.zRotation = -.pi/8;bonus.addChild(bolt)
+            bonus.position=CGPoint(x:CGFloat.random(in:field.minX+35...field.maxX-35),y:CGFloat.random(in:field.minY+35...field.maxY-35))
+            bonus.zPosition=6;addChild(bonus);speedBonus=bonus
+            bonus.run(.repeatForever(.sequence([.scale(to:1.13,duration:0.4),.scale(to:0.9,duration:0.4)])))
+        }
+        if let bonus=speedBonus,let id=fighters.indices.first(where:{fighters[$0].alive && distance(fighters[$0].node.position,bonus.position)<29}) {
+            fighters[id].boostUntil=elapsed+2
+            bonus.removeFromParent();speedBonus=nil;bonusSpawnAt=elapsed+Double.random(in:3...6)
+            let glow=SKShapeNode(circleOfRadius:22);glow.fillColor = .systemYellow.withAlphaComponent(0.5);glow.strokeColor = .clear
+            fighters[id].node.addChild(glow);glow.run(.sequence([.fadeOut(withDuration:0.45),.removeFromParent()]))
+        }
         potatoLock=max(0,potatoLock-dt);hazard-=dt
         if potatoLock<=0,let other=fighters.indices.first(where:{$0 != holder && fighters[$0].alive && distance(fighters[$0].node.position,fighters[holder].node.position)<36}) {
             holder=other;potatoLock=0.6;showDynamite()
@@ -840,7 +874,7 @@ final class PlayScene: ArenaScene {
             }
             potatoNode?.removeFromParent();potatoNode=nil
             eliminate(holder)
-            potatoWinnerPending=fighters.filter{$0.alive}.count<=1 || (humans==1 && bots>0 && !fighters[0].alive)
+            potatoWinnerPending=fighters.filter{$0.alive}.count<=1
             potatoPauseRemaining=ArenaRules.victoryDelay
             if potatoWinnerPending {
                 let remaining=fighters.indices.filter{fighters[$0].alive}
@@ -859,18 +893,23 @@ final class PlayScene: ArenaScene {
         fighters[holder].node.addChild(stick);potatoNode=stick
     }
     private func lasers(_ dt:Double){
+        let inset=min(CGFloat(75),CGFloat(elapsed)*1.2)
+        let safe=field.insetBy(dx:inset,dy:inset*0.36)
+        if let border=laserBorder {border.path=CGPath(roundedRect:CGRect(x:-safe.width/2,y:-safe.height/2,width:safe.width,height:safe.height),cornerWidth:5,cornerHeight:5,transform:nil)}
+        for id in fighters.indices where fighters[id].alive && !safe.insetBy(dx:8,dy:8).contains(fighters[id].node.position) {eliminate(id)}
         if elapsed>=nextLaserWave {
-            let count=ArenaRules.laserCount(elapsed),speed=ArenaRules.laserSpeed(elapsed)
+            laserWave+=1
+            let count=min(4,laserWave),speed=CGFloat(1+0.25*Double(count-1))+CGFloat(elapsed/70)
             if smokeMetrics {
                 UserDefaults.standard.set(count,forKey:"smokeLaserCount")
                 UserDefaults.standard.synchronize()
             }
-            nextLaserWave=elapsed+max(1.7,3.25-Double(count-1)*0.36)
+            nextLaserWave=elapsed+max(1.8,3.5-Double(count-1)*0.34-elapsed*0.008)
             for index in 0..<count {
                 let angle:CGFloat=index%2==0 ? 0:.pi/2
                 let sign:CGFloat=(index+(Int(elapsed)/5))%2==0 ? 1:-1
                 let offset=sign*CGFloat(68+(index/2)*24)
-                let drift=CGFloat.random(in:-15...15)*speed
+                let drift=CGFloat.random(in:42...75)*speed*sign
                 let beam=SKShapeNode(rectOf:CGSize(width:710,height:10),cornerRadius:3)
                 beam.fillColor = .systemRed;beam.strokeColor = .yellow;beam.lineWidth=2
                 beam.alpha=0.23;beam.zRotation=angle + .pi/2;beam.zPosition=3
@@ -955,7 +994,26 @@ final class PlayScene: ArenaScene {
         }
     }
     private func territory(_ dt:Double){for i in fighters.indices where fighters[i].alive {let p = fighters[i].node.position;let key = Int((p.x+270)/45)*10+Int((p.y+125)/42);if tiles[key] != i {tiles[key] = i;fighters[i].score+=1;let paint = SKShapeNode(rectOf:CGSize(width:42,height:39));paint.fillColor = SKColor.players[i].withAlphaComponent(0.4);paint.strokeColor = .clear;paint.position = CGPoint(x:CGFloat(key/10)*45-248,y:CGFloat(key%10)*42-104);paint.zPosition = -1;addChild(paint)}}}
-    private func meteors(_ dt:Double){if spawn>0.55 {spawn = 0;spawnItem(at:CGPoint(x:CGFloat.random(in:-250...250),y:116),kind:"meteor",value:0)};for item in objects where item.name=="item0" {item.position.y-=CGFloat(dt*155);if item.position.y < -115 {item.removeFromParent()};for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<23 {damage(i,1);item.removeFromParent()}};objects.removeAll{$0.parent == nil}}
+    private func meteors(_ dt:Double){
+        if spawn>max(0.18,0.58-elapsed*0.006) {
+            spawn=0
+            let x=CGFloat.random(in:field.minX+25...field.maxX-25)
+            let warning=SKShapeNode(circleOfRadius:18);warning.position=CGPoint(x:x,y:field.minY+22)
+            warning.fillColor = .systemRed.withAlphaComponent(0.28);warning.strokeColor = .systemYellow;addChild(warning)
+            warning.run(.sequence([.fadeOut(withDuration:0.75),.removeFromParent()]))
+            spawnItem(at:CGPoint(x:x,y:field.maxY-8),kind:"meteor",value:0)
+        }
+        for item in objects where item.name=="item0" {
+            item.position.y-=CGFloat(dt)*(210+CGFloat(min(elapsed*4,130)))
+            if item.position.y<field.minY {item.removeFromParent()}
+            for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<23 {
+                let flash=SKShapeNode(circleOfRadius:20);flash.position=item.position;flash.fillColor = .systemOrange;flash.strokeColor = .yellow;addChild(flash)
+                flash.run(.sequence([.scale(to:2,duration:0.18),.fadeOut(withDuration:0.2),.removeFromParent()]))
+                eliminate(i);item.removeFromParent()
+            }
+        }
+        objects.removeAll{$0.parent == nil}
+    }
     private func chase(_ dt:Double){
         guard participants>1 && fighters[0].alive else{return}
         for id in 1..<participants where fighters[id].alive && distance(fighters[0].node.position,fighters[id].node.position)<32 {
@@ -966,7 +1024,7 @@ final class PlayScene: ArenaScene {
         guard fighters[id].alive else{return}
         fighters[id].alive=false;fighters[id].health=0;fighters[id].velocity = .zero;fighters[id].input = .zero
         placements.insert(id,at:0)
-        if game==16 || game==27 {
+        if [5,7,8,16,26,27].contains(game) {
             fighters[id].node.run(.sequence([.group([.scale(to:0.3,duration:0.28),.fadeOut(withDuration:0.28)]),.removeFromParent()]))
             if id<humans,let stick=childNode(withName:"stick\(id)") {
                 let cross=label("✕",at:stick.position,size:64,color:.systemRed,name:"eliminated\(id)")
@@ -1021,7 +1079,7 @@ final class PlayScene: ArenaScene {
         let title = label(headline,at:CGPoint(x:0,y:116),size:25,color:SKColor.players[original(order[0])]);title.zPosition = 31
         for (rank,id) in order.enumerated(){let line = label("\(rank+1). \(["Красный","Синий","Зелёный","Жёлтый"][id]) — \(fighters[id].score)",at:CGPoint(x:0,y:75-CGFloat(rank)*26),size:16);line.zPosition = 31}
         menuButton("ИГРАТЬ СНОВА",at:CGPoint(x:-195,y:-117)){[weak self] in guard let self = self else{return};self.controller?.startGame(self.game,humans:self.humans,bots:self.bots)}
-        menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let next = (self.game+1)%MiniGame.all.count;self.controller?.startGame(next,humans:self.humans,bots:self.bots)}
+        menuButton("СЛЕДУЮЩАЯ",at:CGPoint(x:0,y:-117)){[weak self] in guard let self = self else{return};let ids=MiniGame.availableIDs;let index=ids.firstIndex(of:self.game) ?? 0;self.controller?.startGame(ids[(index+1)%ids.count],humans:self.humans,bots:self.bots)}
         menuButton("МЕНЮ",at:CGPoint(x:195,y:-117)){[weak self] in self?.controller?.openMenu()}
     }
     private func distance(_ a:CGPoint,_ b:CGPoint)->CGFloat {hypot(a.x-b.x,a.y-b.y)}

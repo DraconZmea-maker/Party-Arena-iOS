@@ -32,7 +32,7 @@ final class AchievementCenter {
         [1,1,1,10,1,1,1,1,1,5,5,3,100,100,1,1,50,1,1,25],
         [1,1,1,1,1,5,10,25,50,100,1,1,1,1,1,1,10,1,3,200],
         [1,1,1,25,50,100,1,1,1,25,100,1,10,1,1,25,25,25,1,4],
-        [1,25,100,250,500,1000,1,50,100,500,10,25,39,39,5,10,5,5,23,1]
+        [1,25,100,250,500,1000,1,50,100,500,10,25,37,37,5,10,5,5,23,1]
     ]
     lazy var all:[Achievement]={
         (0..<5).flatMap { cat in
@@ -43,7 +43,14 @@ final class AchievementCenter {
         }
     }()
     private func key(_ metric:String)->String{"achievement.\(metric)"}
-    func value(_ metric:String)->Int {defaults.integer(forKey:key(metric))}
+    func value(_ metric:String)->Int {
+        if metric=="distinctPlayed" || metric=="distinctWon" {
+            let list=metric=="distinctPlayed" ? "playedIDs":"wonIDs"
+            let stored=Set(defaults.array(forKey:key(list)) as? [String] ?? [])
+            return stored.intersection(Set(MiniGame.availableIDs.map(MiniGame.stableID))).count
+        }
+        return defaults.integer(forKey:key(metric))
+    }
     func increment(_ metric:String,by amount:Int=1){
         guard amount>0 else{return}
         defaults.set(value(metric)+amount,forKey:key(metric))
@@ -65,11 +72,11 @@ final class AchievementCenter {
         }
     }
     func recordMatch(game:Int,winners:[Int],humans:Int,bots:Int,draw:Bool){
-        guard (0..<39).contains(game) else{return}
+        guard MiniGame.availableIDs.contains(game) else{return}
         increment("games")
         var played=Set(defaults.array(forKey:key("playedIDs")) as? [String] ?? [])
         played.insert(MiniGame.stableID(game));defaults.set(Array(played),forKey:key("playedIDs"))
-        defaults.set(played.count,forKey:key("distinctPlayed"))
+        defaults.set(played.intersection(Set(MiniGame.availableIDs.map(MiniGame.stableID))).count,forKey:key("distinctPlayed"))
         if humans>=2 {increment("friendsPlayed");mark("mode\(humans)Played")}
         if draw {mark("fullDraw")}
         let humanWinners=winners.filter{$0<humans}
@@ -87,7 +94,7 @@ final class AchievementCenter {
             if [3,5,6,7,8,16,21,26,29,30,35].contains(game){increment("survivalWins")}
             var won=Set(defaults.array(forKey:key("wonIDs")) as? [String] ?? [])
             won.insert(MiniGame.stableID(game));defaults.set(Array(won),forKey:key("wonIDs"))
-            defaults.set(won.count,forKey:key("distinctWon"))
+            defaults.set(won.intersection(Set(MiniGame.availableIDs.map(MiniGame.stableID))).count,forKey:key("distinctWon"))
             increment("streak")
         } else {defaults.set(0,forKey:key("streak"))}
         if humanWinners.count>1 {mark("sharedWin")}
@@ -117,6 +124,7 @@ final class AchievementCenter {
         if seconds<=0.25 {mark("time25")};if seconds<=0.1 {mark("time10")};if seconds<=0.03 {mark("time03")}
     }
     func progress(_ item:Achievement)->Int {
+        if unlocked(item) {return item.goal}
         if item.id==100 {return all.prefix(99).filter{unlocked($0)}.count>=99 ? 1:0}
         return min(item.goal,max(0,value(item.metric)))
     }

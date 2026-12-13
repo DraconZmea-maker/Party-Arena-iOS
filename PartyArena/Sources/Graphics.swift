@@ -293,14 +293,24 @@ enum ArenaArt {
                 shape(root,size:CGSize(width:8,height:6),radius:2,color:.black,at:CGPoint(x:x,y:y))
             }}
         case 10:
-            let body = SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-18,y:-11,width:36,height:22),transform:nil))
-            body.fillColor = tint;body.strokeColor = .white;body.lineWidth = 2;root.addChild(body)
-            let nose = SKShapeNode(path:CGPath(ellipseIn:CGRect(x:8,y:-5,width:16,height:10),transform:nil))
-            nose.fillColor = .white;nose.strokeColor = .clear;root.addChild(nose)
-            shape(root,size:CGSize(width:13,height:5),radius:2,color:.orange,at:CGPoint(x:-20,y:0))
-            let flame = SKShapeNode(circleOfRadius:4);flame.fillColor = .yellow;flame.strokeColor = .clear
-            flame.position.x = -30;root.addChild(flame)
-            flame.run(.repeatForever(.sequence([.scale(to:0.5,duration:0.15),.scale(to:1.4,duration:0.15)])))
+            let hull=CGMutablePath();hull.move(to:CGPoint(x:26,y:0));hull.addLine(to:CGPoint(x:7,y:11))
+            hull.addLine(to:CGPoint(x:-15,y:9));hull.addLine(to:CGPoint(x:-23,y:0))
+            hull.addLine(to:CGPoint(x:-15,y:-9));hull.addLine(to:CGPoint(x:7,y:-11));hull.closeSubpath()
+            let body=SKShapeNode(path:hull);body.fillColor=tint;body.strokeColor = .white;body.lineWidth=2;root.addChild(body)
+            for side in [-1.0,1.0] {
+                let wing=CGMutablePath();wing.move(to:CGPoint(x:-5,y:CGFloat(side)*8))
+                wing.addLine(to:CGPoint(x:-18,y:CGFloat(side)*20));wing.addLine(to:CGPoint(x:-26,y:CGFloat(side)*18))
+                wing.addLine(to:CGPoint(x:-18,y:CGFloat(side)*5));wing.closeSubpath()
+                let panel=SKShapeNode(path:wing);panel.fillColor=tint.withAlphaComponent(0.9);panel.strokeColor = .white;panel.lineWidth=1.5;root.addChild(panel)
+                shape(root,size:CGSize(width:12,height:4),radius:1,color:.darkGray,at:CGPoint(x:8,y:CGFloat(side)*12))
+                shape(root,size:CGSize(width:8,height:5),radius:1,color:.systemOrange,at:CGPoint(x:-21,y:CGFloat(side)*6))
+                let flame=SKShapeNode(circleOfRadius:3);flame.fillColor = .systemYellow;flame.strokeColor = .orange
+                flame.position=CGPoint(x:-28,y:CGFloat(side)*6);root.addChild(flame)
+                flame.run(.repeatForever(.sequence([.scale(to:0.5,duration:0.14),.scale(to:1.6,duration:0.16)])))
+            }
+            let canopy=SKShapeNode(ellipseOf:CGSize(width:16,height:13))
+            canopy.position=CGPoint(x:5,y:0);canopy.fillColor = .cyan;canopy.strokeColor = .white;canopy.lineWidth=1.5;root.addChild(canopy)
+            shape(root,size:CGSize(width:10,height:3),radius:1,color:.white.withAlphaComponent(0.65),at:CGPoint(x:2,y:3))
         default:
             shape(root,size:CGSize(width:39,height:16),radius:8,color:tint)
             shape(root,size:CGSize(width:12,height:5),radius:2,color:.white,at:CGPoint(x:0,y:7))

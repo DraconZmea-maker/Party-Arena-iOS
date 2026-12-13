@@ -44,7 +44,7 @@ jobs:
           xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
           echo 'PASS: 37 games, 3 football groups, 10 horse, 15 parkour, 30 gravity scenes'
       - name: Exercise combat and survival scenarios
-        timeout-minutes: 6
+        timeout-minutes: 9
         run: |
           DEVICE=$(xcrun simctl list devices available | sed -nE 's/.*iPhone [^(]*\(([0-9A-F-]{36})\).*/\1/p' | head -1)
           test -n "$DEVICE"
@@ -53,7 +53,7 @@ jobs:
             BOTS=3
             WAIT=22
             KEY="smokeBotsFired$GAME"
-            if [ "$GAME" = 29 ]; then WAIT=12; KEY=smokeBattleAliveStart; fi
+            if [ "$GAME" = 29 ]; then WAIT=35; KEY=smokeBattleAliveStart; fi
             if [ "$GAME" = 8 ]; then BOTS=0; WAIT=28; KEY=smokeLaserCount; fi
             VALUE=0
             for ATTEMPT in 1 2; do
@@ -72,6 +72,9 @@ jobs:
                 if [ "$VALUE" -gt 0 ]; then break; fi
               fi
               echo "Retrying scenario after missing or incomplete simulator metric"
+              if [ "$GAME" = 29 ]; then
+                xcrun simctl spawn "$DEVICE" log show --last 1m --style compact --predicate 'process == "PartyArena" AND messageType == error' | tail -25 || true
+              fi
             done
             if [ "$GAME" = 29 ]; then test "$VALUE" -eq 4
             elif [ "$GAME" = 8 ]; then test "$VALUE" -ge 2

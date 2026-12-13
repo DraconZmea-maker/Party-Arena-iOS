@@ -2,6 +2,57 @@ import UIKit
 import SpriteKit
 
 enum ArenaArt {
+    static func fish(variant:Int)->SKNode {
+        let root=SKNode()
+        let palette:[SKColor]=[.systemTeal,.systemOrange,.systemPink,.systemBlue,.systemYellow]
+        let tint=palette[abs(variant)%palette.count]
+        let scale=CGFloat(0.8+Double(abs(variant)%3)*0.16)
+        root.setScale(scale)
+        let shadow=SKShapeNode(ellipseOf:CGSize(width:37,height:12));shadow.fillColor = .black.withAlphaComponent(0.2)
+        shadow.strokeColor = .clear;shadow.position.y = -8;root.addChild(shadow)
+        let tail=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-26,y:-12,width:18,height:24),transform:nil))
+        tail.fillColor=tint;tail.strokeColor = .white;tail.lineWidth=2;tail.position.x = -12
+        root.addChild(tail)
+        tail.run(.repeatForever(.sequence([.rotate(toAngle:-0.34,duration:0.22),.rotate(toAngle:0.34,duration:0.22)])))
+        let body=SKShapeNode(ellipseOf:CGSize(width:40,height:24));body.fillColor=tint
+        body.strokeColor = .white;body.lineWidth=2.5;root.addChild(body)
+        let fin=SKShapeNode(ellipseOf:CGSize(width:16,height:8));fin.fillColor=tint.withAlphaComponent(0.8)
+        fin.strokeColor = .white;fin.position=CGPoint(x:-4,y:12);root.addChild(fin)
+        fin.run(.repeatForever(.sequence([.scaleY(to:0.5,duration:0.27),.scaleY(to:1,duration:0.27)])))
+        for x in [-8.0,0.0,8.0] {
+            let scale=SKShapeNode(ellipseOf:CGSize(width:6,height:5));scale.fillColor = .white.withAlphaComponent(0.35)
+            scale.strokeColor = .clear;scale.position=CGPoint(x:CGFloat(x),y:CGFloat(x==0 ? -4:2));root.addChild(scale)
+        }
+        let eye=SKShapeNode(circleOfRadius:4);eye.fillColor = .white;eye.strokeColor = .black
+        eye.position=CGPoint(x:12,y:5);root.addChild(eye)
+        let pupil=SKShapeNode(circleOfRadius:1.7);pupil.fillColor = .black;pupil.strokeColor = .clear
+        pupil.position.x=1;eye.addChild(pupil)
+        root.run(.repeatForever(.sequence([.moveBy(x:0,y:3,duration:0.45),.moveBy(x:0,y:-3,duration:0.45)])))
+        return root
+    }
+    static func policeOutfit(_ actor:SKNode,police:Bool){
+        let uniform=SKShapeNode(rectOf:CGSize(width:18,height:19),cornerRadius:4)
+        uniform.fillColor=police ? SKColor(red:0.07,green:0.18,blue:0.42,alpha:1):.white
+        uniform.strokeColor = .white;uniform.lineWidth=1.3;uniform.position.y = -3
+        uniform.zPosition=4;actor.addChild(uniform)
+        if police {
+            let badge=SKShapeNode(circleOfRadius:3);badge.fillColor = .systemYellow;badge.strokeColor = .black
+            badge.position=CGPoint(x:5,y:3);uniform.addChild(badge)
+            let cap=SKShapeNode(rectOf:CGSize(width:26,height:8),cornerRadius:3)
+            cap.fillColor = .systemBlue;cap.strokeColor = .white;cap.position.y=27;cap.zPosition=5;actor.addChild(cap)
+            let visor=SKShapeNode(rectOf:CGSize(width:33,height:3),cornerRadius:1)
+            visor.fillColor = .black;visor.strokeColor = .white;visor.position.y=24;visor.zPosition=6;actor.addChild(visor)
+        } else {
+            for y in [-6.0,0.0,6.0] {
+                let stripe=SKShapeNode(rectOf:CGSize(width:16,height:3))
+                stripe.fillColor = .black;stripe.strokeColor = .clear;stripe.position.y=CGFloat(y)
+                uniform.addChild(stripe)
+            }
+        }
+        let title=SKLabelNode(text:police ? "ПОЛИЦЕЙСКИЙ":"БАНДИТ")
+        title.fontName="AvenirNext-Bold";title.fontSize=9;title.fontColor = .white
+        title.position.y=37;title.zPosition=8;actor.addChild(title)
+    }
     static func pairPicture(_ index:Int)->SKNode {
         let root=SKNode()
         let colors:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemPurple,.systemOrange,.cyan,.systemPink,.brown,.systemTeal,.white,.magenta,.lightGray,.systemMint,.systemIndigo]
@@ -71,7 +122,7 @@ enum ArenaArt {
             }
             let explorer=SKShapeNode(circleOfRadius:6);explorer.fillColor = .systemYellow
             explorer.position=CGPoint(x:-19,y:-12);prop.addChild(explorer)
-        case 0,2,19,27,28:
+        case 0,2,4,19,27,28:
             prop=SKShapeNode(rectOf:CGSize(width:45,height:24),cornerRadius:7)
             prop.fillColor=SKColor.players[index%4]
             for x in [-17.0,17.0] {for y in [-15.0,15.0] {
@@ -96,6 +147,16 @@ enum ArenaArt {
                 let eye=SKShapeNode(circleOfRadius:6);eye.fillColor = .white;eye.strokeColor = .black
                 eye.position=CGPoint(x:x,y:14);prop.addChild(eye)
             }
+        case 35:
+            prop=SKShapeNode(rectOf:CGSize(width:58,height:42),cornerRadius:4)
+            prop.fillColor = .clear;prop.strokeColor = .cyan;prop.lineWidth=3
+            for y in [-18.0,18.0] {
+                let platform=SKShapeNode(rectOf:CGSize(width:54,height:5),cornerRadius:2)
+                platform.fillColor = .systemPurple;platform.strokeColor = .white
+                platform.position.y=y;prop.addChild(platform)
+            }
+            let traveler=SKShapeNode(circleOfRadius:8);traveler.fillColor = .systemYellow
+            traveler.strokeColor = .white;traveler.position=CGPoint(x:0,y:-7);prop.addChild(traveler)
         case 8,14,21,29:
             prop=SKShapeNode(rectOf:CGSize(width:8,height:65),cornerRadius:3);prop.fillColor = .systemRed
             prop.strokeColor = .yellow;prop.lineWidth=3;prop.zRotation = .pi/4

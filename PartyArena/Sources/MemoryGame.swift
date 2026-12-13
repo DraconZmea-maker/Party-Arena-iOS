@@ -11,7 +11,7 @@ final class MemoryGameScene: ArenaScene {
     private var complete=Array(repeating:false,count:4)
     private var round=1,phase=0
     private var elapsed=0.0,last=0.0,phaseEnd=0.0,botReady=0.0
-    private var ended=false
+    private var ended=false,started=false
     private let palette:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemPurple,.systemOrange,.cyan,.systemPink,.brown]
     private var status:SKLabelNode?
     init(size:CGSize,controller:GameController,humans:Int,bots:Int,tournament:Tournament?){
@@ -25,6 +25,7 @@ final class MemoryGameScene: ArenaScene {
         status=label("",at:CGPoint(x:0,y:135),size:15)
         button("МЕНЮ",at:CGPoint(x:323,y:156),width:80){[weak self] in self?.controller?.openMenu()}
         beginRound()
+        beginCountdown {[weak self] in self?.started=true}
     }
     private func origin(_ id:Int)->CGPoint {
         if humans==1 {return CGPoint(x:0,y:-19)}
@@ -71,7 +72,7 @@ final class MemoryGameScene: ArenaScene {
                 if let candidate=current.name,candidate.hasPrefix("memoryTile") {name=candidate;break}
                 node=current.parent
             }
-            guard phase==1,!ended,name.hasPrefix("memoryTile") else{continue}
+            guard started,phase==1,!ended,name.hasPrefix("memoryTile") else{continue}
             let parts=name.dropFirst(10).split(separator:"_")
             guard parts.count==2,let id=Int(parts[0]),let tile=Int(parts[1]),id<humans else{continue}
             answer(id,tile)
@@ -101,7 +102,7 @@ final class MemoryGameScene: ArenaScene {
     override func update(_ time:TimeInterval){
         if last==0 {last=time;return}
         let dt=min(0.05,time-last);last=time
-        if ended{return}
+        if ended || !started{return}
         elapsed+=dt;Store.shared.addTime(24,dt)
         if phase==0 && elapsed>=phaseEnd {phase=1;phaseEnd=elapsed+20;botReady=elapsed+0.65;drawBoard()}
         else if phase==1 {

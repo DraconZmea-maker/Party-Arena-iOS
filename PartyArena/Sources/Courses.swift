@@ -9,7 +9,7 @@ final class CourseScene: ArenaScene {
     private var elapsed=0.0,last=0.0
     private var hud:SKLabelNode?
     private var racePoints:[CGPoint]=[]
-    private var done=false
+    private var done=false,started=false
     private var activeSticks:[ObjectIdentifier:Int]=[:]
     private var blockedTime:[Double]=[],reverseTime:[Double]=[]
     private var parkourPits:[CGFloat]=[]
@@ -44,6 +44,7 @@ final class CourseScene: ArenaScene {
             stick.strokeColor=SKColor.players[original(id)];stick.position=center;stick.name="stick\(id)"
             stick.zPosition=12;addChild(stick)
         }
+        beginCountdown {[weak self] in self?.started=true}
     }
     private func corner(_ id:Int)->CGPoint {
         [CGPoint(x:-300,y:-105),CGPoint(x:300,y:60),CGPoint(x:-300,y:60),CGPoint(x:300,y:-105)][id]
@@ -139,6 +140,7 @@ final class CourseScene: ArenaScene {
         for touch in touches {
             let p=touch.location(in:self),name=atPoint(p).name ?? ""
             if let action=buttons[name]{action();continue}
+            if !started || done {continue}
             let near=(0..<humans).min{distance(corner($0),p)<distance(corner($1),p)} ?? 0
             if distance(corner(near),p)<CGFloat(70*Store.shared.joystickScale) {
                 activeSticks[ObjectIdentifier(touch)]=near
@@ -152,6 +154,7 @@ final class CourseScene: ArenaScene {
         }
     }
     override func touchesMoved(_ touches:Set<UITouch>,with event:UIEvent?){
+        guard started && !done else{return}
         for touch in touches {
             if let id=activeSticks[ObjectIdentifier(touch)] {updateStick(id,touch.location(in:self))}
         }
@@ -169,7 +172,7 @@ final class CourseScene: ArenaScene {
     override func update(_ now:TimeInterval){
         if last==0 {last=now;return}
         let dt=min(0.05,now-last);last=now
-        if done{return}
+        if done || !started{return}
         elapsed+=dt;Store.shared.addTime(game,dt)
         for id in 0..<count where !finished[id] {
             if game==2 {drive(id,dt)} else {runParkour(id,dt)}

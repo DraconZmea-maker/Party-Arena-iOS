@@ -62,12 +62,26 @@ class ArenaScene: SKScene {
         showVictory(at:positions,draw:draw)
         run(.sequence([.wait(forDuration:ArenaRules.victoryDelay),.run(completion)]))
     }
+    func beginCountdown(_ completion:@escaping()->Void){
+        let count=label("3",at:CGPoint(x:0,y:0),size:83,color:.systemYellow,name:"matchCountdown")
+        count.zPosition=80
+        count.setScale(0.7)
+        let change:(String)->SKAction={ value in .run {
+            count.text=value;count.setScale(0.7);count.alpha=1
+            count.run(.group([.scale(to:1.3,duration:0.75),.fadeAlpha(to:0.25,duration:0.95)]))
+        }}
+        count.run(.group([.scale(to:1.3,duration:0.75),.fadeAlpha(to:0.25,duration:0.95)]))
+        run(.sequence([.wait(forDuration:1),change("2"),.wait(forDuration:1),change("1"),.wait(forDuration:1),.run {
+            count.removeAllActions();count.text="START!";count.alpha=1;count.setScale(1)
+            completion()
+        },.wait(forDuration:0.55),.run {count.removeFromParent()}]))
+    }
 }
 
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.4 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.5 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
@@ -300,13 +314,13 @@ final class Tournament {
     var activeHumans:Int{activeIDs.filter{$0<humans}.count}
     var activeBots:Int{activeIDs.count-activeHumans}
     init(games:[Int],humans:Int,bots:Int){self.games = games;self.humans = humans;self.bots = bots;activeIDs=Array(0..<(humans+bots))}
-    func award(_ order:[Int],draw:Bool=false) {
+    func award(_ order:[Int],draw:Bool=false,tieRanks:[Int]?=nil) {
         lastDraw=draw
         lastAwards = [Int](repeating:0,count:4)
         lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
         for (rank,id) in lastOrder.enumerated() where id<4 && !draw {
             let awards = ArenaRules.awards(lastOrder.count)
-            let points = awards[rank]
+            let points = awards[tieRanks?.indices.contains(rank)==true ? min(max(0,tieRanks![rank]),awards.count-1):rank]
             lastAwards[id] = points; scores[id] += points
         }
         round += 1

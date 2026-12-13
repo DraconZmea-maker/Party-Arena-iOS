@@ -25,7 +25,7 @@ final class GameController: UIViewController {
         if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.all.indices.contains(index) {
             let people=min(4,max(1,Int(env["ARENA_SMOKE_HUMANS"] ?? "1") ?? 1))
             let bots=min(4-people,max(0,Int(env["ARENA_SMOKE_BOTS"] ?? "0") ?? 0))
-            startGame(index,humans:people,bots:bots)
+            startGame(index,humans:people,bots:bots,track:index==35 ? 0:nil)
         } else {openMenu()}
         NotificationCenter.default.addObserver(self, selector: #selector(saveTime), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeTime), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -40,7 +40,12 @@ final class GameController: UIViewController {
     func startGame(_ game:Int,humans:Int,bots:Int,tournament:Tournament?=nil,track:Int?=nil){
         let size=CGSize(width:852,height:393)
         let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
-        if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        else if game==35 {
+            if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
+            else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:track ?? Int.random(in:0..<10)))}
+        }
+        else if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
         else if game==2 || game==15 {
             show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<5)))
@@ -57,7 +62,7 @@ struct MiniGame {
         .init(title:"Футбол",rule:"Забей мяч в ворота соперника",symbol:"⚽"),
         .init(title:"Автогонки",rule:"Собери круги быстрее соперников",symbol:"🏎️"),
         .init(title:"Сумо",rule:"Вытолкни соперников за круг",symbol:"🥋"),
-        .init(title:"Стикманы",rule:"Попадай по соперникам и выживи",symbol:"⚔️"),
+        .init(title:"Тап-гонка",rule:"Нажимай на свою полосу, чтобы первым довести машину до финиша",symbol:"▰"),
         .init(title:"Змейки",rule:"Веди змею к яблокам, расти и избегай столкновений",symbol:"🐍"),
         .init(title:"Ледяная арена",rule:"Скользи и вытолкни соперников",symbol:"🧊"),
         .init(title:"Горячая картошка",rule:"Передай динамит касанием; после взрыва подожди 3 секунды",symbol:"💣"),
@@ -82,13 +87,13 @@ struct MiniGame {
         .init(title:"Метеоритный дождь",rule:"Избегай падающих метеоритов",symbol:"☄️"),
         .init(title:"Полицейская погоня",rule:"Лови беглецов или убегай",symbol:"🚓"),
         .init(title:"Гонки на лошадях",rule:"Перепрыгни барьеры и выиграй",symbol:"🐎"),
-        .init(title:"Королевская битва",rule:"Выживи в сужающемся круге",symbol:"👑"),
+        .init(title:"Королевская битва",rule:"Выживи в сужающемся прямоугольнике",symbol:"👑"),
         .init(title:"Зубастый крокодил",rule:"По очереди нажимайте на зубы — опасный зуб выбивает игрока",symbol:"🐊"),
         .init(title:"Быстрая реакция",rule:"Нажми после зелёного сигнала быстрее соперников",symbol:"🚦"),
         .init(title:"Поймай цель",rule:"Касайся мишеней в своей зоне за 30 секунд",symbol:"🎯"),
         .init(title:"Чувство времени",rule:"Останови скрытый таймер ближе к заданному времени",symbol:"⏱️"),
         .init(title:"Счастливый сундук",rule:"Открой сундуки и собери больше сокровищ",symbol:"🎁"),
-        .init(title:"Хрупкий мост",rule:"Выбирай безопасную платформу и выживи",symbol:"🌉"),
+        .init(title:"Гравитация",rule:"Переключай притяжение между полом и потолком, чтобы добежать до финиша",symbol:"⇅"),
         .init(title:"Найди пару",rule:"Найди больше совпадающих пар из 30 карточек",symbol:"🃏"),
         .init(title:"Не потеряй круг",rule:"Следи за своим кругом во время перемешивания",symbol:"🔵"),
         .init(title:"Пчелиные ульи",rule:"Посчитай пчёл и найди самый полный улей",symbol:"🐝")
@@ -97,7 +102,9 @@ struct MiniGame {
         let control:String
         switch id {
         case 23,31: control="Коснись своей части экрана после зелёного сигнала"
-        case 30,34,35,36,37,38: control="По очереди нажимай на доступный предмет"
+        case 30,34,36,37,38: control="По очереди нажимай на доступный предмет"
+        case 4: control="Быстро нажимай на свою полосу; удержание не добавляет шаги"
+        case 35: control="Нажатие в своей зоне переключает направление гравитации"
         case 32: control="Нажимай на мишени только в своей области"
         case 33: control="Нажми свою кнопку СТОП в нужный момент"
         case 24: control="Нажимай цветные квадраты в своей области по порядку"
@@ -110,7 +117,9 @@ struct MiniGame {
         case 5: win="Собирай яблоки и останься последней живой змеёй"
         case 12: win="Первым достигни выхода из лабиринта"
         case 15: win="Первым преодолей препятствия и доберись до финиша"
-        case 3,6,7,8,29,30,35: win="Останься последним участником в игре"
+        case 3,6,7,8,29,30: win="Останься последним участником в игре"
+        case 4: win="Первым пересечь финиш после серии нажатий"
+        case 35: win="Достигни финиша или пройди дальше соперников"
         case 23,31: win="Покажи наименьшее время реакции без фальстарта"
         case 33: win="Останови таймер ближе всех к заданному времени"
         case 24: win="Без ошибки повторяй всё более длинные последовательности"
@@ -127,7 +136,7 @@ struct MiniGame {
         case 12: loss="Остальных ранжируют по близости к выходу через коридоры"
         case 23,31: loss="Раннее нажатие — фальстарт"
         case 30: loss="Опасный зуб захлопывает пасть и выбивает игрока"
-        case 35: loss="Хрупкая платформа ломается, игрок выбывает"
+        case 35: loss="Опасное препятствие выбивает из забега"
         case 2,15,33,36,37,38: loss="Итоговое место определяется результатом раунда"
         default: loss="Потеря здоровья или меньше очков к концу матча"
         }

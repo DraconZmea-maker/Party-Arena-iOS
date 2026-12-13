@@ -26,7 +26,8 @@ final class SpecialGameScene: ArenaScene {
     private var clockLabel:SKLabelNode?
     private var targetRects:[CGRect] = []
     private var reactionMoment:[Double] = [Double](repeating:0,count:4)
-    private var ended = false
+    private var botStop:[Double] = [Double](repeating:0,count:4)
+    private var ended = false,started=false
     init(size:CGSize,controller:GameController,game:Int,humans:Int,bots:Int,tournament:Tournament?){
         self.game=game;self.humans=humans;self.bots=bots;self.tournament=tournament
         super.init(size:size,controller:controller)
@@ -48,12 +49,16 @@ final class SpecialGameScene: ArenaScene {
             drawSignal()
         }
         if game==32 {drawTargets()}
-        if game==33 {targetSeconds=Double(Int.random(in:500...1000))/100;drawTime()}
+        if game==33 {
+            targetSeconds=Double(Int.random(in:500...1000))/100
+            for id in humans..<count {botStop[id]=targetSeconds+Double.random(in:-0.85...0.85)}
+            drawTime()
+        }
         if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
-        if game==35 {drawBridge()}
         if game==36 {cards=ArenaRules.shuffledPairs();drawCards()}
         if game==37 {startCups()}
         if game==38 {startBees()}
+        beginCountdown {[weak self] in self?.started=true}
     }
     private func heading(_ message:String){info?.text=message}
     private func player(_ id:Int)->String{["Красный","Синий","Зелёный","Жёлтый"][original(id)]+(id>=humans ? " бот":" игрок")}
@@ -128,9 +133,15 @@ final class SpecialGameScene: ArenaScene {
     }
     private func drawSignal(){
         clear("signal")
-        let light=SKShapeNode(circleOfRadius:60)
-        light.fillColor=phase==0 ? .red:.green;light.strokeColor = .white;light.lineWidth=4
-        light.name="signal";addChild(light)
+        for id in 0..<count {
+            let p=zone(id)
+            let light=SKShapeNode(circleOfRadius:55)
+            light.position=p;light.fillColor=phase==0 ? .red:.green;light.strokeColor=SKColor.players[original(id)];light.lineWidth=5
+            light.name="signal\(id)";addChild(light)
+            let avatar=ArenaArt.avatar(original(id),mode:4);avatar.position=CGPoint(x:p.x+67,y:p.y-31)
+            avatar.setScale(0.56);avatar.name="signalAvatar";addChild(avatar)
+            if submitted[id] {symbol(response[id]>=100 ? "ФАЛЬСТАРТ":String(format:"%.0f мс",response[id]*1000),p.x,p.y+63,15,"signalResult")}
+        }
         heading(phase==0 ? "Ждите зелёный свет" : "НАЖИМАЙ! Реакция в миллисекундах")
     }
     private func drawTargets(){
@@ -166,11 +177,13 @@ final class SpecialGameScene: ArenaScene {
         let dial=SKShapeNode(circleOfRadius:37);dial.fillColor = .systemIndigo;dial.strokeColor = .white
         dial.position=CGPoint(x:0,y:15);addChild(dial)
         heading(String(format:"Запомните время: %.2f с",targetSeconds))
+        clockLabel=label("0,00",at:CGPoint(x:0,y:15),size:28,color:.white,name:"timeClock")
         for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[original(id)]){[weak self] in self?.stopTimer(id)}}
     }
     private func stopTimer(_ id:Int){
-        guard !ended,!submitted[id] else{return}
-        submitted[id]=true;response[id]=elapsed
+        guard started,!ended,!submitted[id] else{return}
+        submitted[id]=true;response[id]=(elapsed*100).rounded()/100
+        symbol(String(format:"%.2f с",response[id]),zone(id).x,zone(id).y+35,15,"timeResult")
         if submitted.prefix(count).allSatisfy({$0}) {finish()}
         else {heading(String(format:"Задание: %.2f с • остановилось %d/%d",targetSeconds,submitted.prefix(count).filter{$0}.count,count))}
     }
@@ -342,11 +355,12 @@ final class SpecialGameScene: ArenaScene {
             let point=touch.location(in:self),node=atPoint(point)
             let name=node.name ?? node.parent?.name ?? ""
             if let action=buttons[name] {action();continue}
-            if ended {continue}
+            if ended || !started {continue}
             if game==31 || game==23 {
-                let id=actionOwner(point);guard id<humans && !submitted[id] else{continue}
+                let id=actionOwner(point);guard id<humans && !submitted[id],name=="signal\(id)" else{continue}
                 submitted[id]=true
-                response[id]=elapsed<signal ? 100:elapsed-signal
+                response[id]=elapsed<signal ? 100:(Double((elapsed-signal)*1000).rounded()/1000)
+                drawSignal()
                 if submitted.prefix(count).allSatisfy({$0}){finish()}
             } else if game==32 {
                 guard let id=(0..<humans).first(where:{targetRects[$0].contains(point)}),name=="target\(id)" else{continue}
@@ -362,7 +376,6 @@ final class SpecialGameScene: ArenaScene {
             } else if game==33 {continue}
             else if game==30,let id=Int(name.dropFirst(5)),name.hasPrefix("tooth"),turn<humans {chooseTooth(id)}
             else if game==34,let id=Int(name.dropFirst(5)),name.hasPrefix("chest"),turn<humans {chooseChest(id)}
-            else if game==35,let id=Int(name.dropFirst(6)),name.hasPrefix("bridge"),turn<humans {chooseBridge(id)}
             else if game==36,let id=Int(name.dropFirst(4)),name.hasPrefix("card"),turn<humans {flip(id)}
             else if game==37 && phase==2,let id=Int(name.dropFirst(3)),name.hasPrefix("cup"),turn<humans {chooseCup(id)}
             else if game==38 && phase==1,let id=Int(name.dropFirst(4)),name.hasPrefix("hive"),turn<humans {beeAnswer(id)}
@@ -371,12 +384,13 @@ final class SpecialGameScene: ArenaScene {
     override func update(_ now:TimeInterval){
         if last==0 {last=now;return}
         let dt=min(0.05,now-last);last=now
-        if ended{return}
+        if ended || !started{return}
         elapsed+=dt;botTick+=dt;Store.shared.addTime(game,dt)
+        if game==33 {clockLabel?.text=elapsed>=1 ? "" : String(format:"%.2f",elapsed)}
         if (game==31 || game==23) && phase==0 && elapsed>=signal {phase=1;drawSignal()}
         if game==31 || game==23 {
             for id in humans..<count where !submitted[id] && elapsed>=signal+reactionMoment[id] {
-                submitted[id]=true;response[id]=elapsed-signal
+                submitted[id]=true;response[id]=Double((elapsed-signal)*1000).rounded()/1000;drawSignal()
             }
             if submitted.prefix(count).allSatisfy({$0}) {finish();return}
         }
@@ -421,7 +435,7 @@ final class SpecialGameScene: ArenaScene {
             for id in humans..<count {
                 if game==30 && turn==id && phase==0 && elapsed>=botTurnReady,let pick=remaining.randomElement(){chooseTooth(pick)}
                 if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
-                if game==33 && !submitted[id] && elapsed>=targetSeconds+Double.random(in:-0.8...0.8) {stopTimer(id)}
+                if game==33 && !submitted[id] && elapsed>=botStop[id] {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
                 if game==35 && turn==id {chooseBridge(Int.random(in:0...1))}
                 if game==36 && turn==id && opened.isEmpty {
@@ -456,15 +470,18 @@ final class SpecialGameScene: ArenaScene {
             if alive[$0] != alive[$1] {return alive[$0]}
             return scores[$0] == scores[$1] ? $0<$1:scores[$0]>scores[$1]
         }
-        let draw=[32,34,36,37,38].contains(game) && scores.prefix(count).allSatisfy{$0==0}
-        presentVictory(at:draw ? []:[zone(order[0])],draw:draw){[weak self] in
-            self?.showFinished(order:order,draw:draw)
+        let draw=([32,34,36,37,38].contains(game) && scores.prefix(count).allSatisfy{$0==0}) || ((game==23 || game==31) && response.prefix(count).allSatisfy{$0>=100})
+        let tied=(0..<count).filter{scores[$0]==scores[order[0]]}
+        if game==33 {clockLabel?.text=String(format:"%.2f",elapsed)}
+        presentVictory(at:draw ? []:tied.map{zone($0)},draw:draw){[weak self] in
+            self?.showFinished(order:order,draw:draw,ties:tied)
         }
     }
-    private func showFinished(order:[Int],draw:Bool){
+    private func showFinished(order:[Int],draw:Bool,ties:[Int]){
         if draw {Store.shared.recordDraw()} else {Store.shared.record(original(order[0]))}
         if let tournament=tournament {
-            tournament.award(order,draw:draw)
+            let ranks=order.map{ id in order.firstIndex(where:{scores[$0]==scores[id]}) ?? 0 }
+            tournament.award(order,draw:draw,tieRanks:ranks)
             if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
             controller?.show(TournamentResultScene(size:size,controller:controller!,tournament:tournament,order:tournament.lastOrder))
         } else {

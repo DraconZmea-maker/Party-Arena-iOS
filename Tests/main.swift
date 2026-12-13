@@ -50,8 +50,8 @@ precondition(aim.dx>0.999 && abs(aim.dy)<0.001)
 precondition(ArenaRules.botShotInterval().lowerBound>0.42)
 checks+=6
 for _ in 0..<100 {
-    let maze=MazeLayout(columns:21,rows:9)
-    precondition(maze.passages.count==188 && maze.route.first==0 && maze.route.last==188)
+    let maze=MazeLayout(columns:13,rows:5)
+    precondition(maze.passages.count==64 && maze.route.first==0 && maze.route.last==64)
     for (a,b) in zip(maze.route,maze.route.dropFirst()) {precondition(maze.passages.contains(MazeLayout.edge(a,b)))}
     let teeth=(0..<12).map{_ in ArenaRules.dangerousTooth()}
     precondition(teeth.allSatisfy{(0..<12).contains($0)})
@@ -89,5 +89,9 @@ var cluster=[CGPoint(x:0,y:0),CGPoint(x:0,y:0),CGPoint(x:1,y:1),CGPoint(x:-1,y:-
 var speeds=Array(repeating:CGVector.zero,count:4)
 RaceCollision.resolve(&cluster,&speeds)
 for i in cluster.indices {for j in cluster.indices where j>i {precondition(hypot(cluster[i].x-cluster[j].x,cluster[i].y-cluster[j].y)>37.9)}}
+checks+=1
+let walls=[CGRect(x:10,y:-20,width:6,height:40)]
+let slide=MazeCollision.slide(from:CGPoint(x:0,y:0),to:CGPoint(x:30,y:18),radius:3,walls:walls)
+precondition(slide.x<7 && slide.y>15)
 checks+=1
 print("PASS: \(checks) randomized rule checks, including 100 spawn trials per arena")

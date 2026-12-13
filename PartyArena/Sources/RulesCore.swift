@@ -1,6 +1,21 @@
 import Foundation
 import CoreGraphics
 
+enum MazeCollision {
+    static func slide(from origin:CGPoint,to destination:CGPoint,radius:CGFloat,walls:[CGRect])->CGPoint {
+        let dx=destination.x-origin.x,dy=destination.y-origin.y
+        let steps=max(1,Int(ceil(max(abs(dx),abs(dy))/7)))
+        var position=origin
+        for _ in 0..<steps {
+            let x=CGPoint(x:position.x+dx/CGFloat(steps),y:position.y)
+            if !walls.contains(where:{$0.insetBy(dx:-radius,dy:-radius).contains(x)}) {position.x=x.x}
+            let y=CGPoint(x:position.x,y:position.y+dy/CGFloat(steps))
+            if !walls.contains(where:{$0.insetBy(dx:-radius,dy:-radius).contains(y)}) {position.y=y.y}
+        }
+        return position
+    }
+}
+
 enum ArenaRules {
     static let victoryDelay:Double=3
     static func soccerTeam(_ color:Int)->Int {color==0 || color==3 ? 0:1}

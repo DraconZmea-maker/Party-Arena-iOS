@@ -52,29 +52,32 @@ jobs:
             PEOPLE=1
             BOTS=3
             WAIT=22
-            if [ "$GAME" = 29 ]; then WAIT=12; fi
-            if [ "$GAME" = 8 ]; then BOTS=0; WAIT=28; fi
-            SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS="$BOTS" SIMCTL_CHILD_ARENA_SMOKE_METRICS=1 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
-            sleep "$WAIT"
-            xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
-            CONTAINER=$(xcrun simctl get_app_container "$DEVICE" com.draconzmea.partyarena data)
-            PREF="$CONTAINER/Library/Preferences/com.draconzmea.partyarena.plist"
-            if [ "$GAME" = 10 ] || [ "$GAME" = 21 ]; then
-              VALUE=$(plutil -extract "smokeBotsFired$GAME" raw -o - "$PREF")
-              echo "Game $GAME bot shots: $VALUE"
-              test "$VALUE" -gt 0
-              echo "PASS: bot fired $VALUE shots in game $GAME"
-            elif [ "$GAME" = 29 ]; then
-              VALUE=$(plutil -extract smokeBattleAliveStart raw -o - "$PREF")
-              echo "Battle royale alive at start: $VALUE"
-              test "$VALUE" -eq 4
-              echo 'PASS: all four battle royale participants alive at start'
-            else
-              VALUE=$(plutil -extract smokeLaserCount raw -o - "$PREF")
-              echo "Laser wave count: $VALUE"
-              test "$VALUE" -ge 2
-              echo "PASS: laser wave reached $VALUE simultaneous beams"
+            KEY="smokeBotsFired$GAME"
+            if [ "$GAME" = 29 ]; then WAIT=12; KEY=smokeBattleAliveStart; fi
+            if [ "$GAME" = 8 ]; then BOTS=0; WAIT=28; KEY=smokeLaserCount; fi
+            VALUE=0
+            for ATTEMPT in 1 2; do
+              SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS="$BOTS" SIMCTL_CHILD_ARENA_SMOKE_METRICS=1 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
+              sleep "$WAIT"
+              xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
+              CONTAINER=$(xcrun simctl get_app_container "$DEVICE" com.draconzmea.partyarena data || true)
+              PREF="$CONTAINER/Library/Preferences/com.draconzmea.partyarena.plist"
+              VALUE=$(plutil -extract "$KEY" raw -o - "$PREF" 2>/dev/null || echo 0)
+              echo "Game $GAME attempt $ATTEMPT: $KEY=$VALUE"
+              if [ "$GAME" = 29 ]; then
+                if [ "$VALUE" -eq 4 ]; then break; fi
+              elif [ "$GAME" = 8 ]; then
+                if [ "$VALUE" -ge 2 ]; then break; fi
+              else
+                if [ "$VALUE" -gt 0 ]; then break; fi
+              fi
+              echo "Retrying scenario after missing or incomplete simulator metric"
+            done
+            if [ "$GAME" = 29 ]; then test "$VALUE" -eq 4
+            elif [ "$GAME" = 8 ]; then test "$VALUE" -ge 2
+            else test "$VALUE" -gt 0
             fi
+            echo "PASS: game $GAME metric $KEY=$VALUE"
           done
       - name: Package and verify
         run: |

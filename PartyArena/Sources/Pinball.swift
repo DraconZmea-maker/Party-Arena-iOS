@@ -27,22 +27,22 @@ final class PinballScene: ArenaScene {
         background()
         let field=SKShapeNode(rect:arenaBounds,cornerRadius:24)
         field.fillColor=SKColor(red:0.14,green:0.09,blue:0.31,alpha:1)
-        field.strokeColor=.systemPurple;field.lineWidth=7;addChild(field)
+        field.strokeColor = .systemPurple;field.lineWidth=7;addChild(field)
         for x in [-355.0,355.0] {
             let goal=SKShapeNode(rectOf:CGSize(width:8,height:105),cornerRadius:3)
             goal.position=CGPoint(x:CGFloat(x),y:0);goal.fillColor=x<0 ? .systemRed:.systemBlue
-            goal.strokeColor=.white;goal.lineWidth=2;addChild(goal)
+            goal.strokeColor = .white;goal.lineWidth=2;addChild(goal)
         }
         for y in [-108.0,108.0] {
             let bumper=SKShapeNode(circleOfRadius:22);bumper.position=CGPoint(x:0,y:CGFloat(y))
-            bumper.fillColor=.systemCyan;bumper.strokeColor=.white;bumper.lineWidth=4;addChild(bumper)
+            bumper.fillColor = .systemCyan;bumper.strokeColor = .white;bumper.lineWidth=4;addChild(bumper)
         }
         let origins=[CGPoint(x:-278,y:-64),CGPoint(x:278,y:64),CGPoint(x:278,y:-64),CGPoint(x:-278,y:64)]
         for id in 0..<4 {
             let bat=SKNode();bat.position=origins[id];addChild(bat);bats.append(bat)
-            let hinge=SKShapeNode(circleOfRadius:11);hinge.fillColor=.white;hinge.strokeColor=team(id)==0 ? .systemRed:.systemBlue;hinge.lineWidth=4;bat.addChild(hinge)
+            let hinge=SKShapeNode(circleOfRadius:11);hinge.fillColor = .white;hinge.strokeColor=team(id)==0 ? .systemRed:.systemBlue;hinge.lineWidth=4;bat.addChild(hinge)
             let blade=SKShapeNode(rectOf:CGSize(width:67,height:17),cornerRadius:8)
-            blade.position.x=team(id)==0 ? 30:-30;blade.fillColor=.white;blade.strokeColor=team(id)==0 ? .systemRed:.systemBlue;blade.lineWidth=4;bat.addChild(blade)
+            blade.position.x=team(id)==0 ? 30:-30;blade.fillColor = .white;blade.strokeColor=team(id)==0 ? .systemRed:.systemBlue;blade.lineWidth=4;bat.addChild(blade)
             batAngles.append(team(id)==0 ? (id==0 ? -0.52:0.52):(id==1 ? 3.66:2.62))
             bat.zRotation=batAngles[id]
         }
@@ -51,13 +51,13 @@ final class PinballScene: ArenaScene {
             stick.position=slot(id);stick.fillColor=SKColor.players[original(id)].withAlphaComponent(0.26)
             stick.strokeColor=SKColor.players[original(id)];stick.lineWidth=3;stick.name="stick\(id)";stick.zPosition=10;addChild(stick)
         }
-        ball.fillColor=.white;ball.strokeColor=.cyan;ball.lineWidth=2;ball.zPosition=8;addChild(ball)
+        ball.fillColor = .white;ball.strokeColor = .cyan;ball.lineWidth=2;ball.zPosition=8;addChild(ball)
         scoreLabel=label("0 : 0",at:CGPoint(x:0,y:157),size:28,color:.systemYellow)
         button("МЕНЮ",at:CGPoint(x:320,y:163),width:80){[weak self] in self?.controller?.openMenu()}
         beginCountdown{[weak self] in self?.started=true;self?.serve()}
     }
     private func serve(){
-        ball.position=.zero
+        ball.position = .zero
         let side:CGFloat=Bool.random() ? 1:-1
         velocity=CGVector(dx:side*CGFloat.random(in:300...360),dy:CGFloat.random(in:-125...125))
         serving=false
@@ -85,7 +85,7 @@ final class PinballScene: ArenaScene {
         if serving {return}
         for id in 0..<4 {
             batTimers[id]=max(0,batTimers[id]-dt)
-            let swing:CGFloat=batTimers[id]>0 ? sin(CGFloat(batTimers[id]/0.34)*.pi)*0.96:0
+            let swing:CGFloat=batTimers[id]>0 ? sin(CGFloat(batTimers[id]/0.34) * .pi)*0.96:0
             bats[id].zRotation=batAngles[id]+(team(id)==0 ? 1:-1)*(id%3==0 ? 1:-1)*swing
             if id>=humans || (humans==2 && id>=2) {
                 botCooldown[id]=max(0,botCooldown[id]-dt)

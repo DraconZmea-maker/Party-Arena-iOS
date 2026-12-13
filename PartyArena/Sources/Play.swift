@@ -386,7 +386,7 @@ final class PlayScene: ArenaScene {
                 if d<54 && d>0.1 && (dx*direction.dx+dy*direction.dy)/d>0.55 {
                     fighters[other].velocity.dx+=direction.dx*240
                     fighters[other].velocity.dy+=direction.dy*240
-                    let flash=SKShapeNode(circleOfRadius:13);flash.fillColor=.systemYellow;flash.strokeColor=.white
+                    let flash=SKShapeNode(circleOfRadius:13);flash.fillColor = .systemYellow;flash.strokeColor = .white
                     flash.position=CGPoint(x:(p.x+origin.x)/2,y:(p.y+origin.y)/2);addChild(flash)
                     flash.run(.sequence([.group([.scale(to:2,duration:0.2),.fadeOut(withDuration:0.2)]),.removeFromParent()]))
                 }

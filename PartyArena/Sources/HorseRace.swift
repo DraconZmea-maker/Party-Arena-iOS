@@ -4,14 +4,16 @@ import SpriteKit
 struct HorseCourse {
     let theme:Int,obstacles:[CGFloat],height:[CGFloat],speed:CGFloat
     static let names=["Зелёное поле","Лесная трасса","Ипподром","Пустыня","Снежная местность"]
-    static let tracks:[HorseCourse]=(0..<10).map{index in
-        let stage=index%2,theme=index/2
-        let count=4+stage+theme/3
-        let start:CGFloat = -210
-        return HorseCourse(theme:theme,
-            obstacles:(0..<count).map{start+CGFloat($0)*CGFloat(stage==0 ? 119:93)+CGFloat(($0+theme)%3)*5},
-            height:(0..<count).map{CGFloat(22+($0+theme+stage)%3*5)},
-            speed:CGFloat(111+theme*3+stage*4))
+    static let tracks:[HorseCourse]=(0..<10).map(makeTrack)
+    private static func makeTrack(_ index:Int)->HorseCourse {
+        let stage=index%2,theme=index/2,count=4+index%2+index/6
+        var points:[CGFloat]=[],heights:[CGFloat]=[]
+        for i in 0..<count {
+            let spacing=CGFloat(stage==0 ? 119:93)
+            points.append(-210+CGFloat(i)*spacing+CGFloat((i+theme)%3)*5)
+            heights.append(CGFloat(22+(i+theme+stage)%3*5))
+        }
+        return HorseCourse(theme:theme,obstacles:points,height:heights,speed:CGFloat(111+theme*3+stage*4))
     }
 }
 
@@ -56,18 +58,18 @@ final class HorseRaceScene:ArenaScene {
         label("СКАЧКИ • \(HorseCourse.names[course.theme]) \(track%2+1)",at:CGPoint(x:0,y:162),size:24,color:.systemYellow)
         let field=SKShapeNode(rectOf:CGSize(width:690,height:275),cornerRadius:8)
         field.fillColor=[SKColor.systemGreen,.systemBrown,.systemGray,.systemOrange,.systemCyan][course.theme].withAlphaComponent(0.26)
-        field.strokeColor=.white;field.lineWidth=5;addChild(field)
+        field.strokeColor = .white;field.lineWidth=5;addChild(field)
         for id in 0..<4 {
             let y=lane(id)
-            if id>0 {let line=SKShapeNode(rectOf:CGSize(width:680,height:2));line.position.y=y-32;line.fillColor=.white.withAlphaComponent(0.5);line.strokeColor=.clear;addChild(line)}
+            if id>0 {let line=SKShapeNode(rectOf:CGSize(width:680,height:2));line.position.y=y-32;line.fillColor = .white.withAlphaComponent(0.5);line.strokeColor = .clear;addChild(line)}
             for (index,x) in course.obstacles.enumerated() {
                 let barrier=SKShapeNode(rectOf:CGSize(width:11,height:course.height[index]),cornerRadius:2)
                 barrier.position=CGPoint(x:x,y:y-10+course.height[index]/2)
-                barrier.fillColor=.systemRed;barrier.strokeColor=.white;barrier.lineWidth=2;addChild(barrier)
+                barrier.fillColor = .systemRed;barrier.strokeColor = .white;barrier.lineWidth=2;addChild(barrier)
             }
         }
         for (x,color) in [(-327.0,SKColor.systemGreen),(328.0,SKColor.systemBlue)] {
-            let line=SKShapeNode(rectOf:CGSize(width:7,height:258));line.fillColor=color;line.strokeColor=.white
+            let line=SKShapeNode(rectOf:CGSize(width:7,height:258));line.fillColor=color;line.strokeColor = .white
             line.position.x=CGFloat(x);addChild(line)
         }
         for id in 0..<count {
@@ -85,7 +87,7 @@ final class HorseRaceScene:ArenaScene {
         let root=SKNode(),coat=SKColor(red:0.43+CGFloat(id)*0.1,green:0.24+CGFloat(id)*0.045,blue:0.14,alpha:1)
         func oval(_ w:CGFloat,_ h:CGFloat,_ x:CGFloat,_ y:CGFloat,_ fill:SKColor)->SKShapeNode{
             let n=SKShapeNode(ellipseOf:CGSize(width:w,height:h));n.position=CGPoint(x:x,y:y)
-            n.fillColor=fill;n.strokeColor=.black;n.lineWidth=2;root.addChild(n);return n
+            n.fillColor=fill;n.strokeColor = .black;n.lineWidth=2;root.addChild(n);return n
         }
         oval(73,35,0,1,coat);oval(24,45,28,15,coat);oval(31,22,39,31,coat)
         oval(20,12,52,26,.systemBrown);oval(5,5,44,35,.white)
@@ -127,12 +129,12 @@ final class HorseRaceScene:ArenaScene {
             let elevation=jump[id]>0 ? CGFloat(sin((0.86-jump[id])/0.86 * .pi))*52:0
             horses[id].position=CGPoint(x:progress[id],y:lane(id)+elevation*0.72)
             let legs=horses[id].children.filter{$0.name=="leg"}
-            for (index,leg) in legs.enumerated(){leg.zRotation=sin(CGFloat(elapsed)*13+CGFloat(index)*.pi)*0.32}
+            for (index,leg) in legs.enumerated(){leg.zRotation=sin(CGFloat(elapsed)*13+CGFloat(index) * .pi)*0.32}
             best[id]=max(best[id],progress[id])
             for (index,x) in course.obstacles.enumerated() where abs(progress[id]-x)<11 && elevation<course.height[index]+5 {
                 progress[id] = -325;jump[id]=0;cooldown[id]=0.24
                 horses[id].position=CGPoint(x:-325,y:lane(id))
-                let flash=SKShapeNode(circleOfRadius:17);flash.position=CGPoint(x:x,y:lane(id));flash.fillColor=.systemRed;flash.strokeColor=.white;addChild(flash)
+                let flash=SKShapeNode(circleOfRadius:17);flash.position=CGPoint(x:x,y:lane(id));flash.fillColor = .systemRed;flash.strokeColor = .white;addChild(flash)
                 flash.run(.sequence([.fadeOut(withDuration:0.25),.removeFromParent()]))
                 break
             }

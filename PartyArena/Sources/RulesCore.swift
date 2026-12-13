@@ -84,6 +84,23 @@ enum ArenaRules {
     }
     static func dangerousTooth()->Int{Int.random(in:0..<12)}
     static func shuffledPairs()->[Int]{(Array(0..<15)+Array(0..<15)).shuffled()}
+    static func cupSwaps(marked:Int,steps:Int)->[(Int,Int)] {
+        precondition((1...6).contains(marked))
+        var positions=Array(0..<6),moves:[(Int,Int)]=[]
+        for _ in 0..<max(steps,marked*2) {
+            let a=Int.random(in:0..<6),other=Int.random(in:0..<5)
+            let b=other>=a ? other+1:other
+            positions.swapAt(a,b);moves.append((a,b))
+        }
+        // End with a derangement of all tracked identities, preserving the animated moves.
+        for identity in 0..<marked where positions.firstIndex(of:identity)==identity {
+            let a=identity
+            let choices=(0..<6).filter{$0 != a && positions[$0] != a}
+            let b=choices.randomElement() ?? (a+1)%6
+            positions.swapAt(a,b);moves.append((a,b))
+        }
+        return moves
+    }
 }
 
 enum RaceCollision {

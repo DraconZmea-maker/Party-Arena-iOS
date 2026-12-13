@@ -634,7 +634,7 @@ final class PlayScene: ArenaScene {
             let p=fighters[id].node.position
             if abs(p.x)>CGFloat(hazard*2.2-32) || abs(p.y)>CGFloat(hazard-28) {target = .zero}
         }
-        else if let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
+        else if [0,4,10,14,18,21].contains(game),let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
         if [0,4,14,18,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
         if game==10 || game==21 {target=battleBotTarget(id,defaultTarget:target)}
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}

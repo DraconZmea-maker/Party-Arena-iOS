@@ -19,6 +19,7 @@ final class SpecialGameScene: ArenaScene {
     private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:]
     private var botTurnReady=0.0
     private var cups = Array(0..<6), original = Array(0..<4)
+    private var cupMoves:[(Int,Int)]=[]
     private var bees = [Int](), beeFlight = [Int](), beeSpawn = 0, beeTick = 0.0
     private var botTracksCircle=[Bool](repeating:false,count:4)
     private var botBeeCount=[[Int]](repeating:[0,0,0,0],count:4)
@@ -233,14 +234,20 @@ final class SpecialGameScene: ArenaScene {
             let first=opened[0],second=opened[1]
             run(.sequence([.wait(forDuration:3.26),.run{[weak self] in
                 guard let self=self,!self.ended else{return}
-                if self.cards[first]==self.cards[second] {
+                let matched=self.cards[first]==self.cards[second]
+                if matched {
                     self.scores[self.turn]+=1;self.found.insert(first);self.found.insert(second)
                     if self.turn<self.humans {AchievementCenter.shared.increment("pairsStreak")}
                 } else if self.turn<self.humans {
                     UserDefaults.standard.set(0,forKey:"achievement.pairsStreak")
                 }
                 self.opened.removeAll()
-                if self.found.count==30 {self.finish()} else {self.advanceTurn();self.drawCards()}
+                if self.found.count==30 {self.finish()}
+                else {
+                    if !matched {self.advanceTurn();self.botTurnReady=self.elapsed+3}
+                    self.drawCards()
+                    if matched {self.heading("ЕЩЁ ОДИН ХОД! • \(self.player(self.turn))")}
+                }
             }]))
         }
     }
@@ -269,15 +276,15 @@ final class SpecialGameScene: ArenaScene {
     }
     private func shuffleCups(){
         guard game==37 && phase==1 else{return}
-        animateCupSwap(5+round*3)
+        cupMoves=ArenaRules.cupSwaps(marked:count,steps:5+round*3)
+        animateCupSwap(0)
     }
-    private func animateCupSwap(_ remainingSwaps:Int){
+    private func animateCupSwap(_ move:Int){
         guard phase==1 else{return}
-        if remainingSwaps==0 {
+        if move==cupMoves.count {
             phase=2;submitted=Array(repeating:false,count:4);drawCups();return
         }
-        let a=Int.random(in:0..<6)
-        let candidate=Int.random(in:0..<5),b=candidate>=a ? candidate+1:candidate
+        let (a,b)=cupMoves[move]
         let first=childNode(withName:"cup\(a)"),second=childNode(withName:"cup\(b)")
         let p=CGPoint(x:CGFloat(a)*83-208,y:0),q=CGPoint(x:CGFloat(b)*83-208,y:0)
         let duration=max(0.19,0.48-Double(round)*0.055)
@@ -286,7 +293,7 @@ final class SpecialGameScene: ArenaScene {
         second?.run(.sequence([.move(to:bottom,duration:duration/2),.move(to:p,duration:duration/2)]))
         run(.sequence([.wait(forDuration:duration),.run{[weak self] in
             guard let self=self else{return}
-            self.cups.swapAt(a,b);self.drawCups();self.animateCupSwap(remainingSwaps-1)
+            self.cups.swapAt(a,b);self.drawCups();self.animateCupSwap(move+1)
         }]))
     }
     private func chooseCup(_ pos:Int){
@@ -435,7 +442,8 @@ final class SpecialGameScene: ArenaScene {
                 if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=botStop[id] {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
-                if game==36 && turn==id && opened.isEmpty {
+                if game==36 && turn==id && opened.isEmpty && elapsed>=botTurnReady {
+                    botTurnReady=elapsed+3
                     let pool=cards.indices.filter{!found.contains($0)}
                     let known=pool.first{a in pool.contains{b in a != b && seen[a] != nil && seen[a]==seen[b]}}
                     if let first=known,Store.shared.difficulty>0,

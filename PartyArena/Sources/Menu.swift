@@ -91,7 +91,7 @@ class ArenaScene: SKScene {
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.6 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.7 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
@@ -375,7 +375,8 @@ final class Tournament {
         if round == games.count && leaders.count > 1 {
             let unused=MiniGame.availableIDs.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
             games.append((unused.isEmpty ? MiniGame.availableIDs:unused).randomElement()!)
-            activeIDs=leaders.sorted{($0<humans) && !($1<humans)}
+            // Tie-break rounds are full tournament rounds: never drop the other entrants.
+            activeIDs=Array(0..<(humans+bots))
         }
     }
     func awardTeams(_ winning:[Int],order:[Int],draw:Bool){
@@ -397,7 +398,7 @@ final class Tournament {
         if round==games.count && leaders.count>1 {
             let unused=MiniGame.availableIDs.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
             games.append((unused.isEmpty ? MiniGame.availableIDs:unused).randomElement()!)
-            activeIDs=leaders.sorted{($0<humans) && !($1<humans)}
+            activeIDs=Array(0..<(humans+bots))
         }
     }
 }

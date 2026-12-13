@@ -87,15 +87,11 @@ final class CourseScene: ArenaScene {
                 let trunk=SKShapeNode(rectOf:CGSize(width:7,height:14),cornerRadius:2)
                 trunk.fillColor = .brown;trunk.strokeColor = .clear
                 trunk.position=CGPoint(x:x,y:y-8);trunk.zPosition=0;addChild(trunk)
-                let crown=SKShapeNode(circleOfRadius:CGFloat(12+i%3*3))
+                let crown=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-12,y:-9,width:24,height:18),transform:nil))
                 crown.fillColor = SKColor(red:0.05,green:0.35+CGFloat(i%3)*0.08,blue:0.15,alpha:1)
                 crown.strokeColor = .systemGreen;crown.position=CGPoint(x:x,y:y)
                 crown.zPosition=1;addChild(crown)
             }
-        }
-        for (index,point) in racePoints.enumerated() where index%2==0 {
-            let marker=SKShapeNode(circleOfRadius:5);marker.fillColor = .systemYellow;marker.strokeColor = .clear
-            marker.position=point;marker.zPosition=2;addChild(marker)
         }
     }
     private func drawParkour(){

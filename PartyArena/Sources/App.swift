@@ -54,7 +54,8 @@ final class GameController: UIViewController {
         AchievementCenter.shared.useAccessories(humans:humans)
         let size=CGSize(width:852,height:393)
         let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
-        if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        if game==17 {show(PinballScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        else if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==35 {
             if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
             else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:track ?? Int.random(in:0..<GravityCourse.levels.count)))}
@@ -96,7 +97,7 @@ struct MiniGame {
         .init(title:"Лучники",rule:"Попади стрелой в соперника",symbol:"🏹"),
         .init(title:"Паркур",rule:"Преодолей трассу первым",symbol:"🏃"),
         .init(title:"Падающие платформы",rule:"Останься на безопасной плитке",symbol:"🟪"),
-        .init(title:"Воздушный хоккей",rule:"Забей шайбу в ворота",symbol:"🏒"),
+        .init(title:"Пинг-понг",rule:"Поворачивай ракетки и забивай мяч в ворота",symbol:"◉"),
         .init(title:"Морская битва",rule:"Стреляй из корабля и уклоняйся",symbol:"🚢"),
         .init(title:"Гонки на лодках",rule:"Обойди буйки и финишируй",symbol:"🚤"),
         .init(title:"Пинг-понг",rule:"Отбей мяч ракеткой",symbol:"🏓"),
@@ -127,6 +128,7 @@ struct MiniGame {
         case 4: control="Быстро нажимай на свою полосу; удержание не добавляет шаги"
         case 35: control="Один человек: касание экрана; несколько: нажатие своего джойстика"
         case 10: control="Джойстик — движение и выстрел по нажатию; один человек также стреляет касанием экрана"
+        case 17: control="Нажми свой джойстик, чтобы повернуть ракетку; один человек может нажимать на поле"
         case 32: control="Нажимай на мишени только в своей области"
         case 33: control="Нажми свою кнопку СТОП в нужный момент"
         case 24: control="Нажимай цветные квадраты в своей области по порядку"
@@ -139,6 +141,7 @@ struct MiniGame {
         case 5: win="Собирай яблоки и останься последней живой змеёй"
         case 12: win="Первым достигни выхода из лабиринта"
         case 15: win="Первым преодолей препятствия и доберись до финиша"
+        case 17: win="Забей больше мячей в ворота соперников за 45 секунд"
         case 3,6,7,8,29,30: win="Останься последним участником в игре"
         case 4: win="Первым пересечь финиш после серии нажатий"
         case 35: win="Достигни финиша или пройди дальше соперников"

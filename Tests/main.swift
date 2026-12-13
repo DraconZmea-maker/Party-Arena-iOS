@@ -97,4 +97,17 @@ let walls=[CGRect(x:10,y:-20,width:6,height:40)]
 let slide=MazeCollision.slide(from:CGPoint(x:0,y:0),to:CGPoint(x:30,y:18),radius:3,walls:walls)
 precondition(slide.x<7 && slide.y>15)
 checks+=1
+for marked in 2...4 {
+    for _ in 0..<100 {
+        var cups=Array(0..<6)
+        let moves=ArenaRules.cupSwaps(marked:marked,steps:8)
+        for (a,b) in moves {cups.swapAt(a,b)}
+        precondition(Set(cups).count==6)
+        for identity in 0..<marked {
+            let ending=cups.firstIndex(of:identity)!
+            precondition(ending != identity && cups[ending]==identity)
+        }
+        checks+=1
+    }
+}
 print("PASS: \(checks) randomized rule checks, including 100 spawn trials per arena")

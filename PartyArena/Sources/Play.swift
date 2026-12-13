@@ -497,7 +497,8 @@ final class PlayScene: ArenaScene {
             if game==32 && clock<=0 {endGame()}
             return
         }
-        if clock<=0 && game != 7 && game != 8 && game != 5 {endGame();return}
+        // Elimination matches continue until a survivor is decided, including bot-only finales.
+        if clock<=0 && ![0,3,5,6,7,8,10,14,16,18,21,26,29].contains(game) {endGame();return}
         for id in fighters.indices {
             fighters[id].cooldown = max(0,fighters[id].cooldown-dt)
             if !fighters[id].human {bot(id,dt)}
@@ -546,7 +547,8 @@ final class PlayScene: ArenaScene {
         mechanics(dt)
         for id in fighters.indices where fighters[id].alive {ArenaArt.animateActor(fighters[id].node,velocity:fighters[id].velocity,time:elapsed)}
         for id in fighters.indices {if !fighters[id].alive {fighters[id].node.alpha = 0.25}}
-        hud?.text = (game==7 ? "ДИНАМИТ \(max(0,Int(ceil(hazard)))) с    ":"\(max(0,Int(clock))) с    ") + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
+        let timeText=game==7 ? "ДИНАМИТ \(max(0,Int(ceil(hazard)))) с    ":clock<=0 && [0,3,5,6,8,10,14,16,18,21,26,29].contains(game) ? "ДО ПОСЛЕДНЕГО    ":"\(max(0,Int(clock))) с    "
+        hud?.text = timeText + fighters.enumerated().map{"\(["К","С","З","Ж"][original($0.offset)]): \($0.element.score)"}.joined(separator:"     ")
         if game==1 {
             hud?.text="КРАСНЫЙ + ЖЁЛТЫЙ  \(teamGoals[0]) : \(teamGoals[1])  СИНИЙ + ЗЕЛЁНЫЙ"
             soccerClock?.text="\(Int(clock)) с"
@@ -844,8 +846,11 @@ final class PlayScene: ArenaScene {
         if elapsed>=bonusSpawnAt && speedBonus == nil {
             let bonus=SKNode()
             let plate=SKShapeNode(circleOfRadius:16);plate.fillColor = .systemYellow;plate.strokeColor = .white;plate.lineWidth=2;bonus.addChild(plate)
-            let bolt=SKShapeNode(path:CGPath(roundedRect:CGRect(x:-5,y:-11,width:10,height:22),cornerWidth:2,cornerHeight:2,transform:nil))
-            bolt.fillColor = .systemOrange;bolt.strokeColor = .white;bolt.lineWidth=1;bolt.zRotation = -.pi/8;bonus.addChild(bolt)
+            let boltPath=CGMutablePath();boltPath.move(to:CGPoint(x:2,y:13));boltPath.addLine(to:CGPoint(x:-7,y:1))
+            boltPath.addLine(to:CGPoint(x:-1,y:1));boltPath.addLine(to:CGPoint(x:-5,y:-13))
+            boltPath.addLine(to:CGPoint(x:9,y:2));boltPath.addLine(to:CGPoint(x:3,y:2))
+            boltPath.closeSubpath()
+            let bolt=SKShapeNode(path:boltPath);bolt.fillColor = .systemOrange;bolt.strokeColor = .white;bolt.lineWidth=1;bonus.addChild(bolt)
             bonus.position=CGPoint(x:CGFloat.random(in:field.minX+35...field.maxX-35),y:CGFloat.random(in:field.minY+35...field.maxY-35))
             bonus.zPosition=6;addChild(bonus);speedBonus=bonus
             bonus.run(.repeatForever(.sequence([.scale(to:1.13,duration:0.4),.scale(to:0.9,duration:0.4)])))

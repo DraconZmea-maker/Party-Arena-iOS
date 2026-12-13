@@ -992,6 +992,7 @@ final class PlayScene: ArenaScene {
         }
     }
     private func showEndResult(order:[Int],draw:Bool,winning:[Int]){
+        AchievementCenter.shared.recordMatch(game:game,winners:draw ? []:winning.map{original($0)},humans:humans,bots:bots,draw:draw)
         if draw {Store.shared.recordDraw()}
         else if game==1 {Store.shared.recordTeam(winning.map{original($0)})}
         else {Store.shared.record(original(order[0]))}

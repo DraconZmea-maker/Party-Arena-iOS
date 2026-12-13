@@ -163,6 +163,21 @@ final class Store {
         defaults.set(value>=150 ? 75:value+25,forKey:"joystickScale")
     }
     var interfaceScale: Int { get { defaults.integer(forKey:"interfaceScale") } set { defaults.set(newValue,forKey:"interfaceScale") } }
+    func bodyColor(_ slot:Int)->SKColor {
+        let defaults:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow]
+        guard let hue=self.defaults.object(forKey:"player.\(slot).body") as? Int else{return defaults[slot%4]}
+        return SKColor(hue:CGFloat(hue%360)/360,saturation:0.86,brightness:0.95,alpha:1)
+    }
+    func faceColor(_ slot:Int)->SKColor {
+        guard let hue=defaults.object(forKey:"player.\(slot).face") as? Int else{return bodyColor(slot)}
+        return SKColor(hue:CGFloat(hue%360)/360,saturation:0.75,brightness:1,alpha:1)
+    }
+    func hue(_ slot:Int,face:Bool)->Int {defaults.integer(forKey:"player.\(slot).\(face ? "face":"body")")}
+    func setHue(_ hue:Int,slot:Int,face:Bool){defaults.set((hue+360)%360,forKey:"player.\(slot).\(face ? "face":"body")")}
+    func hat(_ slot:Int)->Int {defaults.integer(forKey:"player.\(slot).hat")}
+    func mask(_ slot:Int)->Int {defaults.integer(forKey:"player.\(slot).mask")}
+    func setHat(_ value:Int,slot:Int){defaults.set(value,forKey:"player.\(slot).hat")}
+    func setMask(_ value:Int,slot:Int){defaults.set(value,forKey:"player.\(slot).mask")}
     var totalTime: TimeInterval { defaults.double(forKey:"totalTime") + Date().timeIntervalSince(activeSince) }
     func flushTime() { defaults.set(totalTime,forKey:"totalTime"); activeSince = Date() }
     func resumeTime() { activeSince = Date() }

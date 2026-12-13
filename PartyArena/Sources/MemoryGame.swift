@@ -127,6 +127,7 @@ final class MemoryGameScene: ArenaScene {
         let order=(0..<count).sorted{alive[$0] != alive[$1] ? alive[$0] : score[$0]>score[$1]}
         presentVictory(at:winners.map{$0<humans ? origin($0):CGPoint.zero},draw:draw){[weak self] in
             guard let self=self else{return}
+            AchievementCenter.shared.recordMatch(game:24,winners:draw ? []:[self.tournament?.activeIDs[order[0]] ?? order[0]],humans:self.humans,bots:self.bots,draw:draw)
             if draw {Store.shared.recordDraw()}else{Store.shared.record(self.tournament?.activeIDs[order[0]] ?? order[0])}
             if let tournament=self.tournament {
                 tournament.award(order,draw:draw)

@@ -32,7 +32,7 @@ final class GravityLevelScene:ArenaScene {
         for id in 0..<10 {
             let row=id/5,col=id%5
             button("УРОВЕНЬ \(id+1)",at:CGPoint(x:CGFloat(col)*144-288,y:CGFloat(1-row)*100-45),width:132,color:SKColor(hue:CGFloat(id)/14+0.46,saturation:0.76,brightness:0.75,alpha:1)) {[weak self] in
-                self?.controller?.startGame(35,humans:humans,bots:bots,track:id)
+                self?.controller?.startGame(35,humans:self?.humans ?? 1,bots:self?.bots ?? 0,track:id)
             }
         }
         button("НАЗАД",at:CGPoint(x:0,y:-154),width:150){[weak self] in self?.controller?.openMenu()}
@@ -140,7 +140,7 @@ final class GravityScene:ArenaScene {
             lanes[id].position.x = -302-min(progress[id],course.length-420)
             if let gate=course.requiredCeiling.indices.first(where:{course.gate($0)>=old && course.gate($0)<progress[id]}) {
                 let required=course.requiredCeiling[gate]
-                if (required && vertical[id]<6) || (!required && vertical[id]>-6) {
+                if (required && vertical[id] < 6) || (!required && vertical[id] > -6) {
                     alive[id]=false
                     actors[id].run(.sequence([.group([.scale(to:0.12,duration:0.28),.fadeOut(withDuration:0.28)]),.removeFromParent()]))
                 }
@@ -160,6 +160,7 @@ final class GravityScene:ArenaScene {
         let draw=(0..<count).allSatisfy{abs(progress[$0]-progress[order[0]])<0.001 && finishedAt[$0]==finishedAt[order[0]]}
         presentVictory(at:draw ? []:[CGPoint(x:0,y:laneY(order[0]))],draw:draw){[weak self] in
             guard let self=self else{return}
+            AchievementCenter.shared.recordMatch(game:35,winners:draw ? []:[self.player(order[0])],humans:self.humans,bots:self.bots,draw:draw)
             if draw {Store.shared.recordDraw()} else {Store.shared.record(self.player(order[0]))}
             if let tournament=self.tournament {
                 tournament.award(order,draw:draw)

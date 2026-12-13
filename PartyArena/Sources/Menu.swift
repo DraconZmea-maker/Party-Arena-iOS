@@ -3,7 +3,7 @@ import SpriteKit
 
 extension SKColor {
     static let arenaBackground = SKColor(red:0.075,green:0.09,blue:0.19,alpha:1)
-    static let players: [SKColor] = [.systemRed,.systemBlue,.systemGreen,.systemYellow]
+    static var players: [SKColor] {(0..<4).map{Store.shared.bodyColor($0)}}
 }
 
 class ArenaScene: SKScene {
@@ -89,6 +89,8 @@ final class MenuScene: ArenaScene {
         button("ТУРНИР",at:CGPoint(x:-160,y:-21),color:.systemPurple) { [weak self] in self?.controller?.show(TournamentScene(size:self!.size,controller:self!.controller!)) }
         button("СЛУЧАЙНАЯ ИГРА",at:CGPoint(x:0,y:-21),width:164,color:.systemOrange) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:2,random:true)) }
         button("39 МИНИ-ИГР",at:CGPoint(x:160,y:-21),color:.systemPink) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:2)) }
+        button("ДОСТИЖЕНИЯ",at:CGPoint(x:0,y:-77),width:180,color:.systemPurple){[weak self] in self?.controller?.show(AchievementsScene(size:self!.size,controller:self!.controller!))}
+        button("ПЕРСОНАЖИ",at:CGPoint(x:200,y:-77),width:180,color:.systemTeal){[weak self] in self?.controller?.show(CharacterScene(size:self!.size,controller:self!.controller!))}
         button("⚙",at:CGPoint(x:330,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(SettingsScene(size:self!.size,controller:self!.controller!)) }
         button("◷",at:CGPoint(x:274,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(StatisticsScene(size:self!.size,controller:self!.controller!)) }
         button("?",at:CGPoint(x:218,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(RulesScene(size:self!.size,controller:self!.controller!)) }
@@ -268,6 +270,7 @@ final class TournamentSetupScene: ArenaScene {
         guard games.count==count else{return}
         let teamBots=humans==3 && bots==0 && games.contains(1) ? 1:bots
         let tournament=Tournament(games:games,humans:humans,bots:teamBots)
+        tournament.randomSelection = !manual
         controller?.startGame(games[0],humans:humans,bots:teamBots,tournament:tournament)
     }
     private func animateRandom(){
@@ -309,6 +312,7 @@ final class Tournament {
     var round = 0, scores = [Int](repeating:0,count:4)
     var lastAwards = [Int](repeating:0,count:4)
     var lastDraw = false
+    var randomSelection=false,achievementsRecorded=false
     private(set) var activeIDs:[Int]
     private(set) var lastOrder:[Int]=[]
     var activeHumans:Int{activeIDs.filter{$0<humans}.count}
@@ -364,6 +368,11 @@ final class TournamentResultScene: ArenaScene {
             ray.zRotation=CGFloat(i)*(.pi/12);ray.zPosition = -3;addChild(ray)
         }
         let complete = tournament.round >= tournament.games.count
+        if complete && !tournament.achievementsRecorded {
+            tournament.achievementsRecorded=true
+            let leaders=ArenaRules.leaders(tournament.scores,count:tournament.humans+tournament.bots)
+            AchievementCenter.shared.recordTournament(winners:leaders,humans:tournament.humans,rounds:tournament.games.count,random:tournament.randomSelection,points:tournament.scores.max() ?? 0)
+        }
         label(complete ? "ПОБЕДИТЕЛЬ ТУРНИРА" : "РАУНД \(tournament.round)/\(tournament.games.count)",at:CGPoint(x:0,y:156),size:25,color:.systemYellow)
         let standings=Array(0..<(tournament.humans+tournament.bots)).sorted{
             tournament.scores[$0]==tournament.scores[$1] ?

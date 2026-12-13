@@ -182,7 +182,7 @@ enum ArenaArt {
         } else if [0,2,10,18,19,28].contains(mode) {
             vehicle(root, tint: tint, mode: mode)
         } else {
-            stickman(root, tint: tint)
+            stickman(root, tint: tint,slot:id)
         }
         return root
     }
@@ -206,9 +206,9 @@ enum ArenaArt {
         part.fillColor = color;part.strokeColor = .white.withAlphaComponent(0.75);part.lineWidth = 1.5
         part.position = point;root.addChild(part)
     }
-    private static func stickman(_ root: SKNode,tint: SKColor) {
+    private static func stickman(_ root: SKNode,tint: SKColor,slot:Int) {
         let head = SKShapeNode(ellipseOf:CGSize(width:22,height:20))
-        head.fillColor = tint;head.strokeColor = .white;head.lineWidth = 2;head.position.y = 15;head.name="head"
+        head.fillColor = Store.shared.faceColor(slot);head.strokeColor = .white;head.lineWidth = 2;head.position.y = 15;head.name="head"
         root.addChild(head)
         shape(root,size:CGSize(width:17,height:20),radius:7,color:tint,at:CGPoint(x:0,y:-3))
         for x in [-1.0,1.0] {
@@ -230,6 +230,40 @@ enum ArenaArt {
             eye.position=CGPoint(x:x+2,y:2);head.addChild(eye)
             let pupil=SKShapeNode(circleOfRadius:1);pupil.fillColor = .black;pupil.strokeColor = .clear
             pupil.position=CGPoint(x:x+3,y:2);head.addChild(pupil)
+        }
+        addAccessories(to:head,slot:slot)
+    }
+    private static func addAccessories(to head:SKNode,slot:Int){
+        let hat=Store.shared.hat(slot),mask=Store.shared.mask(slot)
+        if hat>0 && (hat<12 || AchievementCenter.shared.crownUnlocked) {
+            let roof=SKShapeNode(rectOf:CGSize(width:hat==12 ? 27:25,height:hat==12 ? 13:9),cornerRadius:hat==12 ? 2:4)
+            roof.fillColor=hat==12 ? .systemYellow:SKColor(hue:CGFloat(hat%11)/11,saturation:0.72,brightness:0.75,alpha:1)
+            roof.strokeColor = .white;roof.lineWidth=2;roof.position.y=12;head.addChild(roof)
+            let brim=SKShapeNode(rectOf:CGSize(width:hat==12 ? 31:32,height:3),cornerRadius:1)
+            brim.fillColor=hat==12 ? .orange:.darkGray;brim.strokeColor = .white;brim.position.y=8;head.addChild(brim)
+            if hat==12 {
+                for x in [-10.0,-5.0,0.0,5.0,10.0] {
+                    let point=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-2,y:0,width:4,height:11),transform:nil))
+                    point.fillColor = .systemYellow;point.strokeColor = .orange
+                    point.position=CGPoint(x:x,y:18);head.addChild(point)
+                }
+                for (x,color) in [(-7.0,SKColor.systemRed),(0.0,SKColor.systemBlue),(7.0,SKColor.systemPurple)] {
+                    let gem=SKShapeNode(circleOfRadius:2);gem.fillColor=color;gem.strokeColor = .white
+                    gem.position=CGPoint(x:x,y:14);head.addChild(gem)
+                }
+            }
+        }
+        if mask>0 {
+            let band=SKShapeNode(rectOf:CGSize(width:22,height:mask%3==0 ? 9:6),cornerRadius:3)
+            band.fillColor=SKColor(hue:CGFloat(mask%11)/11,saturation:0.7,brightness:0.44,alpha:0.95)
+            band.strokeColor = .white;band.lineWidth=1;band.position.y=mask%3==0 ? -5:0
+            head.addChild(band)
+            if mask%3 != 0 {
+                for x in [-5.0,5.0] {
+                    let lens=SKShapeNode(circleOfRadius:2.3);lens.fillColor = .cyan;lens.strokeColor = .white
+                    lens.position=CGPoint(x:x,y:0);head.addChild(lens)
+                }
+            }
         }
     }
     static func animateActor(_ root:SKNode,velocity:CGVector,time:Double) {

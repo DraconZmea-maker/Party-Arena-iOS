@@ -478,6 +478,9 @@ final class SpecialGameScene: ArenaScene {
         }
     }
     private func showFinished(order:[Int],draw:Bool,ties:[Int]){
+        AchievementCenter.shared.recordMatch(game:game,winners:draw ? []:ties.map{original($0)},humans:humans,bots:bots,draw:draw)
+        if game==33 {for id in 0..<humans where submitted[id] {AchievementCenter.shared.timeError(abs(response[id]-targetSeconds))}}
+        if game==23 || game==31 {for id in 0..<humans where submitted[id] {AchievementCenter.shared.reaction(response[id],fault:response[id]>=100)}}
         if draw {Store.shared.recordDraw()} else {Store.shared.record(original(order[0]))}
         if let tournament=tournament {
             let ranks=order.map{ id in order.firstIndex(where:{scores[$0]==scores[id]}) ?? 0 }

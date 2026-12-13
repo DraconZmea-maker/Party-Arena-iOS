@@ -288,6 +288,7 @@ final class CourseScene: ArenaScene {
         }
     }
     private func showEnd(order:[Int]){
+        AchievementCenter.shared.recordMatch(game:game,winners:[original(order[0])],humans:humans,bots:bots,draw:false)
         Store.shared.record(original(order[0]))
         if let tournament=tournament {
             tournament.award(order)

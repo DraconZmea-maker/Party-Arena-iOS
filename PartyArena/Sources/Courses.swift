@@ -166,7 +166,7 @@ final class CourseScene: ArenaScene {
     }
     override func touchesCancelled(_ touches:Set<UITouch>,with event:UIEvent?){touchesEnded(touches,with:event)}
     private func updateStick(_ id:Int,_ p:CGPoint){
-        let c=corner(id),dx=p.x-c.x,dy=p.y-c.y,mag=max(44*CGFloat(Store.shared.joystickScale),hypot(dx,dy))
+        let c=corner(id),dx=p.x-c.x,dy=p.y-c.y,sensitivity:[CGFloat]=[1.25,1,0.8],mag=max(44*CGFloat(Store.shared.joystickScale)*sensitivity[Store.shared.option("joystickSensitivity")%3],hypot(dx,dy))
         steering[id]=CGVector(dx:dx/mag,dy:dy/mag)
     }
     override func update(_ now:TimeInterval){

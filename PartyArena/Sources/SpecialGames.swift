@@ -207,26 +207,6 @@ final class SpecialGameScene: ArenaScene {
         reveal.run(.sequence([.wait(forDuration:0.7),.removeFromParent()]))
         if remaining.isEmpty {finish()} else {advanceTurn();drawChests()}
     }
-    private func drawBridge(){
-        clear("bridge")
-        bad=Int.random(in:0...1)
-        for id in 0...1 {
-            let platform=SKShapeNode(rectOf:CGSize(width:155,height:55),cornerRadius:12)
-            platform.fillColor = .systemTeal;platform.strokeColor = .white;platform.lineWidth=3
-            platform.position=CGPoint(x:id==0 ? -110:110,y:0);platform.name="bridge\(id)";addChild(platform)
-        }
-        heading("Этап \(round+1) • ход: \(player(turn))")
-    }
-    private func chooseBridge(_ id:Int){
-        guard !ended else{return}
-        if id==bad {
-            alive[turn]=false
-            childNode(withName:"bridge\(id)")?.run(.sequence([.rotate(byAngle:1.0,duration:0.25),.fadeOut(withDuration:0.25)]))
-        } else {scores[turn]+=1}
-        if alive.prefix(count).filter({$0}).count<=1 {finish();return}
-        round+=1;advanceTurn()
-        run(.sequence([.wait(forDuration:0.4),.run{[weak self] in self?.drawBridge()}]))
-    }
     private func drawCards(){
         clear("card")
         for i in cards.indices where !found.contains(i) {
@@ -255,6 +235,9 @@ final class SpecialGameScene: ArenaScene {
                 guard let self=self,!self.ended else{return}
                 if self.cards[first]==self.cards[second] {
                     self.scores[self.turn]+=1;self.found.insert(first);self.found.insert(second)
+                    if self.turn<self.humans {AchievementCenter.shared.increment("pairsStreak")}
+                } else if self.turn<self.humans {
+                    UserDefaults.standard.set(0,forKey:"achievement.pairsStreak")
                 }
                 self.opened.removeAll()
                 if self.found.count==30 {self.finish()} else {self.advanceTurn();self.drawCards()}
@@ -312,7 +295,12 @@ final class SpecialGameScene: ArenaScene {
         if submitted.prefix(count).allSatisfy({$0}) {scoreCups()} else {advanceTurn();heading("Выбор сохранён • ход: \(player(turn))")}
     }
     private func scoreCups(){
-        for id in 0..<count where cups[answers[id]]==original[id] {scores[id]+=1}
+        for id in 0..<count {
+            if answers[id]>=0 && cups[answers[id]]==original[id] {
+                scores[id]+=1
+                if id<humans {AchievementCenter.shared.increment("circleStreak")}
+            } else if id<humans {UserDefaults.standard.set(0,forKey:"achievement.circleStreak")}
+        }
         round+=1
         if round==5 {finish();return}
         phase=0;submitted=Array(repeating:false,count:4);answers=Array(repeating:-1,count:4)
@@ -437,7 +425,6 @@ final class SpecialGameScene: ArenaScene {
                 if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=botStop[id] {stopTimer(id)}
                 if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
-                if game==35 && turn==id {chooseBridge(Int.random(in:0...1))}
                 if game==36 && turn==id && opened.isEmpty {
                     let pool=cards.indices.filter{!found.contains($0)}
                     let known=pool.first{a in pool.contains{b in a != b && seen[a] != nil && seen[a]==seen[b]}}
@@ -464,6 +451,8 @@ final class SpecialGameScene: ArenaScene {
         if game==31 || game==23 {for id in 0..<count {scores[id]=response[id]>=100 ? -1000:Int(10000/(response[id]+0.01))}}
         if game==38 {
             for id in 0..<count {scores[id]=answers[id]>=0 && bees[answers[id]]==bees.max() ? 1000-Int(response[id]*10):0}
+            if (0..<humans).contains(where:{scores[$0]>0}) {AchievementCenter.shared.increment("beeAnswers");AchievementCenter.shared.increment("beesStreak")}
+            else {UserDefaults.standard.set(0,forKey:"achievement.beesStreak")}
             heading("Пчёлы: \(bees.map(String.init).joined(separator:" / "))")
         }
         let order=(0..<count).sorted{

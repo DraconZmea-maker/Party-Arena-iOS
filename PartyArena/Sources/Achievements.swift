@@ -50,11 +50,25 @@ final class AchievementCenter {
         refreshUnlocks()
     }
     func mark(_ metric:String){defaults.set(1,forKey:key(metric));refreshUnlocks()}
+    func distinct(_ metric:String,value:Int,total:Int){
+        var values=Set(defaults.array(forKey:key(metric+".set")) as? [Int] ?? [])
+        values.insert(value)
+        defaults.set(Array(values),forKey:key(metric+".set"))
+        defaults.set(min(total,values.count),forKey:key(metric))
+        refreshUnlocks()
+    }
+    func useAccessories(humans:Int){
+        for slot in 0..<humans {
+            let hat=Store.shared.hat(slot),mask=Store.shared.mask(slot)
+            if hat>0 && hat<12 {distinct("hatsUsed",value:hat,total:11);distinct("accessoriesUsed",value:hat,total:23)}
+            if mask>0 {distinct("masksUsed",value:mask,total:12);distinct("accessoriesUsed",value:mask+11,total:23)}
+        }
+    }
     func recordMatch(game:Int,winners:[Int],humans:Int,bots:Int,draw:Bool){
         guard (0..<39).contains(game) else{return}
         increment("games")
-        var played=Set(defaults.array(forKey:key("playedIDs")) as? [Int] ?? [])
-        played.insert(game);defaults.set(Array(played),forKey:key("playedIDs"))
+        var played=Set(defaults.array(forKey:key("playedIDs")) as? [String] ?? [])
+        played.insert(MiniGame.stableID(game));defaults.set(Array(played),forKey:key("playedIDs"))
         defaults.set(played.count,forKey:key("distinctPlayed"))
         if humans>=2 {increment("friendsPlayed");mark("mode\(humans)Played")}
         if draw {mark("fullDraw")}
@@ -67,9 +81,12 @@ final class AchievementCenter {
             if humans+bots==3 {increment("tripleWins")}
             if humans+bots==4 {increment("quadWins")}
             if game==1 {increment("soccerTeamWins")}
+            if game==27 {increment(humanWinners.contains(0) ? "policeWins":"banditWins")}
+            if game==30 && bots>0 {increment("crocBotWins")}
+            if game==24 {mark("colorPerfect")}
             if [3,5,6,7,8,16,21,26,29,30,35].contains(game){increment("survivalWins")}
-            var won=Set(defaults.array(forKey:key("wonIDs")) as? [Int] ?? [])
-            won.insert(game);defaults.set(Array(won),forKey:key("wonIDs"))
+            var won=Set(defaults.array(forKey:key("wonIDs")) as? [String] ?? [])
+            won.insert(MiniGame.stableID(game));defaults.set(Array(won),forKey:key("wonIDs"))
             defaults.set(won.count,forKey:key("distinctWon"))
             increment("streak")
         } else {defaults.set(0,forKey:key("streak"))}

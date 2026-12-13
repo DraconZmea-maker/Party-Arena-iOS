@@ -13,12 +13,13 @@ class ArenaScene: SKScene {
     required init?(coder: NSCoder) { fatalError() }
     func label(_ text: String, at point: CGPoint, size: CGFloat = 20, color: SKColor = .white, name: String? = nil) -> SKLabelNode {
         let node = SKLabelNode(fontNamed:"AvenirNext-Bold")
-        node.text = text; node.fontSize = size; node.fontColor = color; node.verticalAlignmentMode = .center; node.position = point; node.name = name; addChild(node); return node
+        node.text = text; node.fontSize = size * [1,1.1,0.9][Store.shared.option("textSize")%3]; node.fontColor = color; node.verticalAlignmentMode = .center; node.position = point; node.name = name; addChild(node); return node
     }
     func button(_ text: String, at point: CGPoint, width: CGFloat = 140, color: SKColor = .systemIndigo, action: @escaping () -> Void) {
         let key = UUID().uuidString
         let node = SKShapeNode(rectOf: CGSize(width:width,height:42),cornerRadius:14)
-        node.fillColor = color; node.strokeColor = .white.withAlphaComponent(0.2); node.lineWidth = 2; node.position = point; node.name = key
+        node.fillColor = color; node.strokeColor = Store.shared.option("buttonStyle")==2 ? .cyan:.white.withAlphaComponent(0.2); node.lineWidth = Store.shared.option("buttonStyle")==1 ? 0:2; node.position = point; node.name = key
+        node.alpha=1-CGFloat(Store.shared.option("buttonOpacity")%4)*0.1
         node.setScale(1 + CGFloat(Store.shared.interfaceScale % 3) * 0.08)
         addChild(node)
         let caption = SKLabelNode(fontNamed:"AvenirNext-DemiBold")
@@ -35,13 +36,22 @@ class ArenaScene: SKScene {
         }
     }
     func background() {
-        backgroundColor = Store.shared.theme == 1 ? .black : Store.shared.theme == 2 ? .systemTeal : .arenaBackground
+        let store=Store.shared
+        backgroundColor = store.theme==3 ? .black:store.theme==0 ? SKColor(red:0.15,green:0.19,blue:0.33,alpha:1):store.theme==2 ? .systemTeal:store.theme==4 ? SKColor(hue:CGFloat(store.option("primaryHue")%12)/12,saturation:0.65,brightness:0.35,alpha:1):.arenaBackground
+        if store.option("background")==1 {
+            for i in 0..<12 {
+                let stripe=SKShapeNode(rectOf:CGSize(width:850,height:34))
+                stripe.position.y=CGFloat(i*34-198);stripe.fillColor=SKColor(hue:CGFloat((i+store.option("secondaryHue"))%12)/12,saturation:0.5,brightness:0.35,alpha:0.32)
+                stripe.strokeColor = .clear;stripe.zPosition = -100;addChild(stripe)
+            }
+        }
+        if store.option("particles")==1 {return}
         for i in 0..<14 {
             let star = SKShapeNode(circleOfRadius: CGFloat((i%3)+1))
             star.fillColor = .white.withAlphaComponent(0.25); star.strokeColor = .clear
             star.position = CGPoint(x:CGFloat((i*97)%790)-395,y:CGFloat((i*59)%310)-155)
             addChild(star)
-            star.run(.repeatForever(.sequence([.fadeAlpha(to:0.1,duration:1.2),.fadeAlpha(to:0.8,duration:1.2)])))
+            if store.option("backgroundMotion")==0 {star.run(.repeatForever(.sequence([.fadeAlpha(to:0.1,duration:1.2),.fadeAlpha(to:0.8,duration:1.2)])))}
         }
     }
     func showVictory(at positions:[CGPoint],draw:Bool){
@@ -130,24 +140,51 @@ final class LibraryScene: ArenaScene {
 }
 
 final class SettingsScene: ArenaScene {
+    private var page=0
     override func didMove(to view:SKView) { draw() }
     func draw() {
         removeAllChildren(); buttons.removeAll(); background()
         label("НАСТРОЙКИ",at:CGPoint(x:0,y:155),size:30,color:.systemYellow)
         button("←",at:CGPoint(x:-340,y:155),width:48) { [weak self] in self?.controller?.openMenu() }
         let store = Store.shared
-        let rows:[(String,()->Void)] = [
-            ("ТЕМА: \(["СВЕТЛАЯ","ТЁМНАЯ","ЦВЕТНАЯ"][store.theme%3])",{store.theme = (store.theme+1)%3}),
-            ("БОТЫ: \(["ЛЁГКИЕ","СРЕДНИЕ","СЛОЖНЫЕ"][store.difficulty%3])",{store.difficulty = (store.difficulty+1)%3}),
-            ("МУЗЫКА: \(Int(store.music*100))%",{store.music = Float((Int(store.music*10)+1)%11)/10}),
-            ("ЭФФЕКТЫ: \(Int(store.effects*100))%",{store.effects = Float((Int(store.effects*10)+1)%11)/10}),
-            ("ВИБРАЦИЯ: \(store.haptics ? "ДА":"НЕТ")",{store.haptics.toggle()}),
-            ("ДЖОЙСТИК: \(Int(store.joystickScale*100))%",{store.cycleJoystickScale()}),
-            ("ИНТЕРФЕЙС: \(["100%","108%","116%"][store.interfaceScale%3])",{store.interfaceScale = (store.interfaceScale+1)%3})
-        ]
-        for (i,row) in rows.enumerated() {
-            button(row.0,at:CGPoint(x:i%2 == 0 ? -150:150,y:CGFloat(1-i/2)*84-46),width:265) { [weak self] in row.1(); self?.draw() }
+        let names=["ТЕМЫ И ЦВЕТ","ФОН И КНОПКИ","УПРАВЛЕНИЕ","ЭФФЕКТЫ И ЗВУК"]
+        label(names[page],at:CGPoint(x:0,y:114),size:17,color:.systemTeal)
+        button("◀",at:CGPoint(x:-320,y:-157),width:55){[weak self] in self?.page=(self!.page+3)%4;self?.draw()}
+        button("▶",at:CGPoint(x:320,y:-157),width:55){[weak self] in self?.page=(self!.page+1)%4;self?.draw()}
+        label("\(page+1)/4 • изменения сохраняются сразу",at:CGPoint(x:0,y:-158),size:14)
+        func option(_ key:String,_ title:String,_ values:[String])->(String,()->Void){
+            ("\(title): \(values[store.option(key)%values.count])",{store.cycleOption(key,count:values.count)})
         }
+        let rows:[(String,()->Void)]
+        switch page {
+        case 0:
+            rows=[("ТЕМА: \(["СВЕТЛАЯ","ТЁМНАЯ","ЦВЕТНАЯ","AMOLED","СВОЯ"][store.theme%5])",{store.theme=(store.theme+1)%5}),
+                  option("primaryHue","ОСНОВНОЙ ЦВЕТ",(0..<12).map{"№\($0+1)"}),
+                  option("secondaryHue","ДОП. ЦВЕТ",(0..<12).map{"№\($0+1)"}),
+                  ("БОТЫ: \(["ЛЁГКИЕ","СРЕДНИЕ","СЛОЖНЫЕ"][store.difficulty%3])",{store.difficulty=(store.difficulty+1)%3})]
+        case 1:
+            rows=[option("background","ФОН",["ОДНОТОННЫЙ","ГРАДИЕНТ"]),
+                  option("backgroundMotion","ДВИЖЕНИЕ ФОНА",["ДА","НЕТ"]),
+                  option("buttonStyle","КНОПКИ",["ОБЪЁМНЫЕ","ПЛОСКИЕ","НЕОН"]),
+                  option("buttonOpacity","ПРОЗРАЧНОСТЬ КНОПОК",["100%","90%","80%","70%"]),
+                  ("ИНТЕРФЕЙС: \(["100%","108%","116%"][store.interfaceScale%3])",{store.interfaceScale=(store.interfaceScale+1)%3})]
+        case 2:
+            rows=[("ДЖОЙСТИК: \(Int(store.joystickScale*100))%",{store.cycleJoystickScale()}),
+                  option("joystickOpacity","ПРОЗРАЧНОСТЬ",["20%","30%","40%","50%","60%","70%"]),
+                  option("joystickSensitivity","ЧУВСТВИТЕЛЬНОСТЬ",["75%","100%","125%"]),
+                  option("textSize","РАЗМЕР ТЕКСТА",["100%","110%","90%"])]
+        default:
+            rows=[("МУЗЫКА: \(Int(store.music*100))%",{store.music=Float((Int(store.music*10)+1)%11)/10}),
+                  ("ЭФФЕКТЫ: \(Int(store.effects*100))%",{store.effects=Float((Int(store.effects*10)+1)%11)/10}),
+                  ("ВИБРАЦИЯ: \(store.haptics ? "ДА":"НЕТ")",{store.haptics.toggle()}),
+                  option("particles","ЧАСТИЦЫ",["ДА","НЕТ"]),
+                  option("glow","СВЕЧЕНИЕ",["ДА","НЕТ"]),
+                  option("confetti","КОНФЕТТИ",["ДА","НЕТ"])]
+        }
+        for (i,row) in rows.enumerated() {
+            button(row.0,at:CGPoint(x:i%2 == 0 ? -155:155,y:CGFloat(1-i/2)*58-18),width:292) { [weak self] in row.1(); self?.draw() }
+        }
+        button("СБРОСИТЬ ОФОРМЛЕНИЕ",at:CGPoint(x:0,y:-114),width:250,color:.darkGray){[weak self] in store.resetAppearance();self?.draw()}
     }
 }
 
@@ -313,6 +350,8 @@ final class Tournament {
     var lastAwards = [Int](repeating:0,count:4)
     var lastDraw = false
     var randomSelection=false,achievementsRecorded=false
+    var humanFirstRounds=0,firstRoundsByPlayer=[Int](repeating:0,count:4)
+    var lastAtHalf=false
     private(set) var activeIDs:[Int]
     private(set) var lastOrder:[Int]=[]
     var activeHumans:Int{activeIDs.filter{$0<humans}.count}
@@ -322,12 +361,16 @@ final class Tournament {
         lastDraw=draw
         lastAwards = [Int](repeating:0,count:4)
         lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
+        if !draw && lastOrder.first.map({$0<humans})==true {
+            humanFirstRounds+=1;firstRoundsByPlayer[lastOrder[0]]+=1
+        }
         for (rank,id) in lastOrder.enumerated() where id<4 && !draw {
             let awards = ArenaRules.awards(lastOrder.count)
             let points = awards[tieRanks?.indices.contains(rank)==true ? min(max(0,tieRanks![rank]),awards.count-1):rank]
             lastAwards[id] = points; scores[id] += points
         }
         round += 1
+        if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
         let leaders=ArenaRules.leaders(scores,count:humans+bots)
         if round == games.count && leaders.count > 1 {
             let unused=MiniGame.all.indices.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
@@ -338,6 +381,10 @@ final class Tournament {
     func awardTeams(_ winning:[Int],order:[Int],draw:Bool){
         lastDraw=draw;lastAwards=[Int](repeating:0,count:4)
         lastOrder=ArenaRules.originalOrder(order,active:activeIDs)
+        if !draw && winning.contains(where:{$0<activeIDs.count && activeIDs[$0]<humans}) {
+            humanFirstRounds+=1
+            for id in winning where id<activeIDs.count && activeIDs[id]<humans {firstRoundsByPlayer[activeIDs[id]]+=1}
+        }
         if !draw {
             let awards=ArenaRules.teamAwards(activeIDs.count,winners:winning,draw:draw)
             for local in awards.indices where activeIDs.indices.contains(local) {
@@ -345,6 +392,7 @@ final class Tournament {
             }
         }
         round+=1
+        if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
         let leaders=ArenaRules.leaders(scores,count:humans+bots)
         if round==games.count && leaders.count>1 {
             let unused=MiniGame.all.indices.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
@@ -372,6 +420,13 @@ final class TournamentResultScene: ArenaScene {
             tournament.achievementsRecorded=true
             let leaders=ArenaRules.leaders(tournament.scores,count:tournament.humans+tournament.bots)
             AchievementCenter.shared.recordTournament(winners:leaders,humans:tournament.humans,rounds:tournament.games.count,random:tournament.randomSelection,points:tournament.scores.max() ?? 0)
+            if leaders.contains(where:{$0<tournament.humans}) {
+                if tournament.games.count==3 && leaders.contains(where:{tournament.firstRoundsByPlayer[$0]==3}) {AchievementCenter.shared.mark("perfect3")}
+                if tournament.games.count==5 && leaders.contains(where:{tournament.firstRoundsByPlayer[$0]==5}) {AchievementCenter.shared.mark("perfect5")}
+                if tournament.lastAtHalf {AchievementCenter.shared.mark("comeback")}
+            }
+            let standings=Array(0..<(tournament.humans+tournament.bots)).sorted{tournament.scores[$0]>tournament.scores[$1]}
+            if standings.indices.contains(1) && standings[1]<tournament.humans {AchievementCenter.shared.increment("silver")}
         }
         label(complete ? "ПОБЕДИТЕЛЬ ТУРНИРА" : "РАУНД \(tournament.round)/\(tournament.games.count)",at:CGPoint(x:0,y:156),size:25,color:.systemYellow)
         let standings=Array(0..<(tournament.humans+tournament.bots)).sorted{

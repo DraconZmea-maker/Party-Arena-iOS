@@ -179,7 +179,7 @@ final class PlayScene: ArenaScene {
             if i<humans && game != 23 && game != 24 {
                 let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:60),CGPoint(x:-300,y:60),CGPoint(x:300,y:-105)]
                 let radius=44*CGFloat(Store.shared.joystickScale)
-                let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[original(i)].withAlphaComponent(0.16);stick.strokeColor = SKColor.players[original(i)].withAlphaComponent(0.65);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
+                let stick = SKShapeNode(circleOfRadius:radius);stick.fillColor = SKColor.players[original(i)].withAlphaComponent(Store.shared.joystickOpacity*0.5);stick.strokeColor = SKColor.players[original(i)].withAlphaComponent(Store.shared.joystickOpacity);stick.lineWidth = 2;stick.position = corners[i];stick.name = "stick\(i)";stick.zPosition = 10;addChild(stick)
                 let dot = SKShapeNode(circleOfRadius:radius*0.27);dot.fillColor = SKColor.players[original(i)];dot.strokeColor = .white;dot.name="knob\(i)";stick.addChild(dot)
             }
         }
@@ -431,7 +431,7 @@ final class PlayScene: ArenaScene {
     override func touchesMoved(_ touches:Set<UITouch>,with event:UIEvent?){for touch in touches {updateTouch(touch)}}
     override func touchesCancelled(_ touches:Set<UITouch>,with event:UIEvent?){release(touches)}
     override func touchesEnded(_ touches:Set<UITouch>,with event:UIEvent?){release(touches)}
-    private func updateTouch(_ touch:UITouch){guard let (id,center) = inputTouches[ObjectIdentifier(touch)] else{return};let point = touch.location(in:self);let dx = point.x-center.x,dy = point.y-center.y;let length = max(44*CGFloat(Store.shared.joystickScale),sqrt(dx*dx+dy*dy));fighters[id].input = CGVector(dx:dx/length,dy:dy/length);if let knob=childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)"){knob.position=CGPoint(x:dx/length*30,y:dy/length*30)}}
+    private func updateTouch(_ touch:UITouch){guard let (id,center) = inputTouches[ObjectIdentifier(touch)] else{return};let point = touch.location(in:self);let dx = point.x-center.x,dy = point.y-center.y;let sensitivity:[CGFloat]=[1.25,1,0.8];let length = max(44*CGFloat(Store.shared.joystickScale)*sensitivity[Store.shared.option("joystickSensitivity")%3],sqrt(dx*dx+dy*dy));fighters[id].input = CGVector(dx:dx/length,dy:dy/length);if let knob=childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)"){knob.position=CGPoint(x:dx/length*30,y:dy/length*30)}}
     private func release(_ touches:Set<UITouch>){for touch in touches {if let (id,_) = inputTouches.removeValue(forKey:ObjectIdentifier(touch)){fighters[id].input = .zero;childNode(withName:"stick\(id)")?.childNode(withName:"knob\(id)")?.position = .zero}}}
     private func pauseMenu(){guard started && !finished else{return};pausedGame = true;let shade = SKShapeNode(rectOf:CGSize(width:520,height:260),cornerRadius:25);shade.fillColor = .black.withAlphaComponent(0.93);shade.strokeColor = .systemYellow;shade.zPosition = 30;shade.name = "shade";addChild(shade);overlay.append(shade)
         menuButton("ПРОДОЛЖИТЬ",at:CGPoint(x:0,y:60)){[weak self] in self?.closePause()}

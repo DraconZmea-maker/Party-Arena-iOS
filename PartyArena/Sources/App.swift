@@ -22,7 +22,8 @@ final class GameController: UIViewController {
         viewSK.isMultipleTouchEnabled = true
         viewSK.ignoresSiblingOrder = true
         let env=ProcessInfo.processInfo.environment
-        if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.all.indices.contains(index) {
+        if env["ARENA_SMOKE_ALL"]=="1" {smokeAllScenes()}
+        else if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.all.indices.contains(index) {
             let people=min(4,max(1,Int(env["ARENA_SMOKE_HUMANS"] ?? "1") ?? 1))
             let bots=min(4-people,max(0,Int(env["ARENA_SMOKE_BOTS"] ?? "0") ?? 0))
             startGame(index,humans:people,bots:bots,track:index==35 ? 0:nil)
@@ -37,7 +38,20 @@ final class GameController: UIViewController {
         viewSK.presentScene(scene, transition: .fade(withDuration: 0.25))
     }
     func openMenu() { show(MenuScene(size: CGSize(width: 852, height: 393), controller: self)) }
+    private func smokeAllScenes(){
+        UserDefaults.standard.set(0,forKey:"smokeScenesCompleted")
+        var next=0
+        Timer.scheduledTimer(withTimeInterval:1.2,repeats:true){[weak self] timer in
+            guard let self=self else{timer.invalidate();return}
+            if next>=42 {timer.invalidate();return}
+            if next<39 {self.startGame(next,humans:1,bots:3,track:next==35 ? 0:nil)}
+            else {self.startGame(1,humans:next-37,bots:0)}
+            next+=1
+            UserDefaults.standard.set(next,forKey:"smokeScenesCompleted")
+        }
+    }
     func startGame(_ game:Int,humans:Int,bots:Int,tournament:Tournament?=nil,track:Int?=nil){
+        AchievementCenter.shared.useAccessories(humans:humans)
         let size=CGSize(width:852,height:393)
         let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
         if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
@@ -57,6 +71,11 @@ struct MiniGame {
     let title: String
     let rule: String
     let symbol: String
+    static func stableID(_ index:Int)->String {
+        if index==4 {return "tap_race"}
+        if index==35 {return "gravity"}
+        return String(format:"game_%02d",index)
+    }
     static let all: [MiniGame] = [
         .init(title:"Танковая битва",rule:"Стреляй и уничтожь танки соперников",symbol:"🛡️"),
         .init(title:"Футбол",rule:"Забей мяч в ворота соперника",symbol:"⚽"),
@@ -163,6 +182,15 @@ final class Store {
         defaults.set(value>=150 ? 75:value+25,forKey:"joystickScale")
     }
     var interfaceScale: Int { get { defaults.integer(forKey:"interfaceScale") } set { defaults.set(newValue,forKey:"interfaceScale") } }
+    func option(_ name:String,default fallback:Int=0)->Int {defaults.object(forKey:"appearance.\(name)") as? Int ?? fallback}
+    func setOption(_ name:String,_ value:Int){defaults.set(value,forKey:"appearance.\(name)")}
+    func cycleOption(_ name:String,count:Int,default fallback:Int=0){setOption(name,(option(name,default:fallback)+1)%count)}
+    var joystickOpacity:CGFloat {CGFloat(option("joystickOpacity",default:3)+2)/10}
+    func resetAppearance(){
+        theme=0;interfaceScale=0
+        for name in ["primaryHue","secondaryHue","background","backgroundMotion","buttonStyle","buttonOpacity","joystickOpacity","joystickHue","joystickSensitivity","textSize","particles","glow","shadows","confetti","decorSpeed","volume"] {defaults.removeObject(forKey:"appearance.\(name)")}
+        defaults.removeObject(forKey:"joystickScale")
+    }
     func bodyColor(_ slot:Int)->SKColor {
         let defaults:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow]
         guard let hue=self.defaults.object(forKey:"player.\(slot).body") as? Int else{return defaults[slot%4]}
@@ -181,8 +209,9 @@ final class Store {
     var totalTime: TimeInterval { defaults.double(forKey:"totalTime") + Date().timeIntervalSince(activeSince) }
     func flushTime() { defaults.set(totalTime,forKey:"totalTime"); activeSince = Date() }
     func resumeTime() { activeSince = Date() }
-    func addTime(_ index: Int, _ seconds: Double) { defaults.set(defaults.double(forKey:"time\(index)")+seconds,forKey:"time\(index)") }
-    func gameTime(_ index: Int) -> Double { defaults.double(forKey:"time\(index)") }
+    private func timeKey(_ index:Int)->String {index==4 || index==35 ? "time.\(MiniGame.stableID(index))":"time\(index)"}
+    func addTime(_ index: Int, _ seconds: Double) { let key=timeKey(index);defaults.set(defaults.double(forKey:key)+seconds,forKey:key) }
+    func gameTime(_ index: Int) -> Double { defaults.double(forKey:timeKey(index)) }
     func record(_ winner: Int) { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches"); defaults.set(defaults.integer(forKey:"win\(winner)")+1,forKey:"win\(winner)") }
     func recordTeam(_ winners:[Int]) {
         defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches")

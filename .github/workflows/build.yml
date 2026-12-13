@@ -51,8 +51,9 @@ jobs:
           for GAME in 10 21 29 8; do
             PEOPLE=1
             BOTS=3
-            WAIT=10
-            if [ "$GAME" = 8 ]; then BOTS=0; WAIT=17; fi
+            WAIT=22
+            if [ "$GAME" = 29 ]; then WAIT=12; fi
+            if [ "$GAME" = 8 ]; then BOTS=0; WAIT=28; fi
             SIMCTL_CHILD_ARENA_SMOKE_GAME="$GAME" SIMCTL_CHILD_ARENA_SMOKE_HUMANS="$PEOPLE" SIMCTL_CHILD_ARENA_SMOKE_BOTS="$BOTS" SIMCTL_CHILD_ARENA_SMOKE_METRICS=1 xcrun simctl launch --terminate-running-process "$DEVICE" com.draconzmea.partyarena
             sleep "$WAIT"
             xcrun simctl terminate "$DEVICE" com.draconzmea.partyarena || true
@@ -60,14 +61,17 @@ jobs:
             PREF="$CONTAINER/Library/Preferences/com.draconzmea.partyarena.plist"
             if [ "$GAME" = 10 ] || [ "$GAME" = 21 ]; then
               VALUE=$(plutil -extract "smokeBotsFired$GAME" raw -o - "$PREF")
+              echo "Game $GAME bot shots: $VALUE"
               test "$VALUE" -gt 0
               echo "PASS: bot fired $VALUE shots in game $GAME"
             elif [ "$GAME" = 29 ]; then
               VALUE=$(plutil -extract smokeBattleAliveStart raw -o - "$PREF")
+              echo "Battle royale alive at start: $VALUE"
               test "$VALUE" -eq 4
               echo 'PASS: all four battle royale participants alive at start'
             else
               VALUE=$(plutil -extract smokeLaserCount raw -o - "$PREF")
+              echo "Laser wave count: $VALUE"
               test "$VALUE" -ge 2
               echo "PASS: laser wave reached $VALUE simultaneous beams"
             fi

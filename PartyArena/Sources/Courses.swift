@@ -99,12 +99,15 @@ final class CourseScene: ArenaScene {
             tile.zPosition=2;addChild(tile)
         }}
         if track%5==2 {
-            for i in 0..<18 {
-                let x=CGFloat((i*89)%500)-250,y=i%2==0 ? CGFloat(112+i%3*9):CGFloat(-113-i%3*8)
+            for i in 0..<14 {
+                let x=CGFloat((i*89)%500)-250,y=i%2==0 ? CGFloat(102+i%3*3):CGFloat(-111-i%3*4)
                 let trunk=SKShapeNode(rectOf:CGSize(width:7,height:14),cornerRadius:2)
                 trunk.fillColor = .brown;trunk.strokeColor = .clear
                 trunk.position=CGPoint(x:x,y:y-8);trunk.zPosition=0;addChild(trunk)
-                let crown=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-12,y:-9,width:24,height:18),transform:nil))
+                let canopy=CGMutablePath()
+                canopy.move(to:CGPoint(x:-13,y:-9));canopy.addLine(to:CGPoint(x:0,y:19))
+                canopy.addLine(to:CGPoint(x:13,y:-9));canopy.closeSubpath()
+                let crown=SKShapeNode(path:canopy)
                 crown.fillColor = SKColor(red:0.05,green:0.35+CGFloat(i%3)*0.08,blue:0.15,alpha:1)
                 crown.strokeColor = .systemGreen;crown.position=CGPoint(x:x,y:y)
                 crown.zPosition=1;addChild(crown)

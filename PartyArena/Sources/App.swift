@@ -81,6 +81,7 @@ struct MiniGame {
     static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 20 }
     static func stableID(_ index:Int)->String {
         if index==4 {return "tap_race"}
+        if index==17 {return "pinball"}
         if index==35 {return "gravity"}
         return String(format:"game_%02d",index)
     }
@@ -220,7 +221,7 @@ final class Store {
     var totalTime: TimeInterval { defaults.double(forKey:"totalTime") + Date().timeIntervalSince(activeSince) }
     func flushTime() { defaults.set(totalTime,forKey:"totalTime"); activeSince = Date() }
     func resumeTime() { activeSince = Date() }
-    private func timeKey(_ index:Int)->String {index==4 || index==35 ? "time.\(MiniGame.stableID(index))":"time\(index)"}
+    private func timeKey(_ index:Int)->String {[4,17,35].contains(index) ? "time.\(MiniGame.stableID(index))":"time\(index)"}
     func addTime(_ index: Int, _ seconds: Double) { let key=timeKey(index);defaults.set(defaults.double(forKey:key)+seconds,forKey:key) }
     func gameTime(_ index: Int) -> Double { defaults.double(forKey:timeKey(index)) }
     func record(_ winner: Int) { defaults.set(defaults.integer(forKey:"matches")+1,forKey:"matches"); defaults.set(defaults.integer(forKey:"win\(winner)")+1,forKey:"win\(winner)") }

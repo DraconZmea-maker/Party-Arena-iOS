@@ -371,13 +371,6 @@ final class Tournament {
         }
         round += 1
         if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
-        let leaders=ArenaRules.leaders(scores,count:humans+bots)
-        if round == games.count && leaders.count > 1 {
-            let unused=MiniGame.availableIDs.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
-            games.append((unused.isEmpty ? MiniGame.availableIDs:unused).randomElement()!)
-            // Tie-break rounds are full tournament rounds: never drop the other entrants.
-            activeIDs=Array(0..<(humans+bots))
-        }
     }
     func awardTeams(_ winning:[Int],order:[Int],draw:Bool){
         lastDraw=draw;lastAwards=[Int](repeating:0,count:4)
@@ -394,12 +387,6 @@ final class Tournament {
         }
         round+=1
         if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
-        let leaders=ArenaRules.leaders(scores,count:humans+bots)
-        if round==games.count && leaders.count>1 {
-            let unused=MiniGame.availableIDs.filter{!games.contains($0) && (leaders.count != 3 || $0 != 1)}
-            games.append((unused.isEmpty ? MiniGame.availableIDs:unused).randomElement()!)
-            activeIDs=Array(0..<(humans+bots))
-        }
     }
 }
 
@@ -438,9 +425,9 @@ final class TournamentResultScene: ArenaScene {
         cup.fillColor = .systemYellow;cup.strokeColor = .white;cup.lineWidth=4;cup.position=CGPoint(x:0,y:2)
         cup.zPosition=4;addChild(cup)
         let star=label("★",at:CGPoint(x:0,y:28),size:38,color:.white);star.zPosition=5
+        let leaders=ArenaRules.leaders(tournament.scores,count:tournament.humans+tournament.bots)
         if complete {
-            let winner=standings[0]
-            label("ПОБЕДИЛ: \(player(winner))",at:CGPoint(x:0,y:113),size:20,color:.systemYellow)
+            label(leaders.count==tournament.humans+tournament.bots ? "НИЧЬЯ" : "ПОБЕДИЛИ: \(leaders.map(player).joined(separator:", "))",at:CGPoint(x:0,y:113),size:20,color:.systemYellow)
         } else {label(tournament.lastDraw ? "НИЧЬЯ" : "ПОБЕДИЛ: \(player(order[0]))",at:CGPoint(x:0,y:113),size:18)}
         let locations=[CGPoint(x:-293,y:-89),CGPoint(x:293,y:89),CGPoint(x:293,y:-89),CGPoint(x:-293,y:89)]
         let positions=[CGPoint(x:-293,y:-89),CGPoint(x:293,y:89),CGPoint(x:293,y:-89),CGPoint(x:-293,y:89)]
@@ -457,7 +444,7 @@ final class TournamentResultScene: ArenaScene {
             icon.position=CGPoint(x:position.x+(position.x<0 ? -72:72),y:position.y)
             icon.zPosition=5;icon.setScale(1.65);addChild(icon)
             icon.run(.sequence([.scale(to:0,duration:0),.wait(forDuration:0.2+Double(id)*0.2),.scale(to:1.65,duration:0.35)]))
-            if complete && standings[0]==id {
+            if complete && leaders.count < tournament.humans+tournament.bots && leaders.contains(id) {
                 icon.run(.repeatForever(.sequence([.scale(to:2.1,duration:0.5),.scale(to:1.65,duration:0.5)])))
                 let crown=label("♛",at:CGPoint(x:icon.position.x,y:position.y+42),size:34,color:.systemYellow)
                 crown.zPosition=6

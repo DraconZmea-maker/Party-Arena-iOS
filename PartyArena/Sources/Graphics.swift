@@ -129,7 +129,16 @@ enum ArenaArt {
                 let wheel=SKShapeNode(circleOfRadius:5);wheel.fillColor = .black;wheel.strokeColor = .white
                 wheel.position=CGPoint(x:x,y:y);prop.addChild(wheel)
             }}
-        case 1,9,17,20,23,31,32:
+        case 17:
+            prop=SKShapeNode(circleOfRadius:8);prop.fillColor = .white;prop.strokeColor = .cyan;prop.lineWidth=2
+            for sign in [-1.0,1.0] {
+                let hinge=SKShapeNode(circleOfRadius:5);hinge.position=CGPoint(x:CGFloat(sign)*32,y:-5)
+                hinge.fillColor = .white;hinge.strokeColor = sign<0 ? .systemRed:.systemBlue;hinge.lineWidth=2;prop.addChild(hinge)
+                let blade=SKShapeNode(rectOf:CGSize(width:32,height:8),cornerRadius:4)
+                blade.position=CGPoint(x:CGFloat(sign)*18,y:8);blade.zRotation=CGFloat(sign)*0.6
+                blade.fillColor = .white;blade.strokeColor = sign<0 ? .systemRed:.systemBlue;blade.lineWidth=2;prop.addChild(blade)
+            }
+        case 1,9,20,23,31,32:
             prop=SKShapeNode(circleOfRadius:22);prop.fillColor = .white;prop.strokeColor = .systemYellow;prop.lineWidth=5
             let spot=SKShapeNode(circleOfRadius:8);spot.fillColor=SKColor.players[index%4];spot.strokeColor = .clear;prop.addChild(spot)
         case 10,26:

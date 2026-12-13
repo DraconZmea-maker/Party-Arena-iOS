@@ -56,7 +56,7 @@ final class SpecialGameScene: ArenaScene {
             drawTime()
         }
         if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
-        if game==36 {cards=ArenaRules.shuffledPairs();drawCards()}
+        if game==36 {cards=ArenaRules.shuffledPairs();botTurnReady=3;drawCards()}
         if game==37 {startCups()}
         if game==38 {startBees()}
         beginCountdown {[weak self] in self?.started=true}
@@ -244,7 +244,8 @@ final class SpecialGameScene: ArenaScene {
                 self.opened.removeAll()
                 if self.found.count==30 {self.finish()}
                 else {
-                    if !matched {self.advanceTurn();self.botTurnReady=self.elapsed+3}
+                    if !matched {self.advanceTurn()}
+                    self.botTurnReady=self.elapsed+3
                     self.drawCards()
                     if matched {self.heading("ЕЩЁ ОДИН ХОД! • \(self.player(self.turn))")}
                 }

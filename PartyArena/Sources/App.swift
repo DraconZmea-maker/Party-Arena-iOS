@@ -26,7 +26,7 @@ final class GameController: UIViewController {
         else if let value=env["ARENA_SMOKE_GAME"],let index=Int(value),MiniGame.availableIDs.contains(index) {
             let people=min(4,max(1,Int(env["ARENA_SMOKE_HUMANS"] ?? "1") ?? 1))
             let bots=min(4-people,max(0,Int(env["ARENA_SMOKE_BOTS"] ?? "0") ?? 0))
-            startGame(index,humans:people,bots:bots,track:index==35 ? 0:nil)
+            startGame(index,humans:people,bots:bots,track:[15,28,35].contains(index) ? 0:nil)
         } else {openMenu()}
         NotificationCenter.default.addObserver(self, selector: #selector(saveTime), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(resumeTime), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -43,9 +43,12 @@ final class GameController: UIViewController {
         var next=0
         Timer.scheduledTimer(withTimeInterval:1.2,repeats:true){[weak self] timer in
             guard let self=self else{timer.invalidate();return}
-            if next>=40 {timer.invalidate();return}
-            if next<MiniGame.availableIDs.count {let id=MiniGame.availableIDs[next];self.startGame(id,humans:1,bots:3,track:id==35 ? 0:nil)}
-            else {self.startGame(1,humans:next-35,bots:0)}
+            if next>=95 {timer.invalidate();return}
+            if next<MiniGame.availableIDs.count {let id=MiniGame.availableIDs[next];self.startGame(id,humans:1,bots:3,track:[15,28,35].contains(id) ? 0:nil)}
+            else if next<40 {self.startGame(1,humans:next-35,bots:0)}
+            else if next<50 {self.startGame(28,humans:1,bots:3,track:next-40)}
+            else if next<65 {self.startGame(15,humans:1,bots:3,track:next-50)}
+            else {self.startGame(35,humans:1,bots:3,track:next-65)}
             next+=1
             UserDefaults.standard.set(next,forKey:"smokeScenesCompleted")
         }

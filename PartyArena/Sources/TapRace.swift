@@ -8,6 +8,7 @@ final class TapRaceScene:ArenaScene {
     private var progress=Array(repeating:0.0,count:4)
     private var finishedAt=Array(repeating:Double.infinity,count:4)
     private var nextBotTap=Array(repeating:0.0,count:4)
+    private var recentTaps=[[Double]](repeating:[],count:4)
     private var elapsed=0.0,last=0.0,firstFinish=Double.infinity
     private var started=false,ended=false
     private var hud:SKLabelNode?
@@ -54,7 +55,12 @@ final class TapRaceScene:ArenaScene {
     }
     private func tap(_ id:Int){
         guard finishedAt[id].isInfinite else{return}
-        progress[id]=min(500,progress[id]+11)
+        progress[id]=min(500,progress[id]+8)
+        if id<humans {
+            recentTaps[id].append(elapsed)
+            recentTaps[id].removeAll{elapsed-$0>5}
+            if recentTaps[id].count>=50 {AchievementCenter.shared.mark("tapBurst")}
+        }
         cars[id].position.x = -248+CGFloat(progress[id])
         cars[id].run(.sequence([.scale(to:1.04,duration:0.04),.scale(to:0.9,duration:0.08)]))
         if progress[id]>=500 {
@@ -74,7 +80,7 @@ final class TapRaceScene:ArenaScene {
             let base=[0.27,0.20,0.16][Store.shared.difficulty%3]
             nextBotTap[id]=elapsed+max(0.115,base+Double.random(in:-0.045...0.075))
         }
-        hud?.text=String(format:"%.1f с • %@",elapsed,(0..<count).map{"\($0+1):\(Int(progress[$0]/11))"}.joined(separator:"    "))
+        hud?.text=String(format:"%.1f с • %@",elapsed,(0..<count).map{"\($0+1):\(Int(progress[$0]/8))"}.joined(separator:"    "))
         if (0..<count).allSatisfy({!finishedAt[$0].isInfinite}) || elapsed>=min(30,firstFinish+8) {finish()}
     }
     private func finish(){
@@ -86,6 +92,7 @@ final class TapRaceScene:ArenaScene {
         let best=order[0]
         presentVictory(at:[cars[best].position],draw:false){[weak self] in
             guard let self=self else{return}
+            AchievementCenter.shared.recordMatch(game:4,winners:[self.player(best)],humans:self.humans,bots:self.bots,draw:false)
             Store.shared.record(self.player(best))
             if let tournament=self.tournament {
                 tournament.award(order)
@@ -95,7 +102,7 @@ final class TapRaceScene:ArenaScene {
                 let shade=SKShapeNode(rectOf:CGSize(width:480,height:190),cornerRadius:19)
                 shade.fillColor = .black.withAlphaComponent(0.95);shade.strokeColor = .systemYellow;shade.zPosition=30;self.addChild(shade)
                 let title=self.label("ПОБЕДИЛ ИГРОК \(self.player(best)+1)",at:CGPoint(x:0,y:55),size:23,color:.systemYellow);title.zPosition=31
-                for (rank,id) in order.enumerated(){let line=self.label("\(rank+1). Игрок \(self.player(id)+1) • \(Int(self.progress[id]/11)) нажатий",at:CGPoint(x:0,y:18-CGFloat(rank)*25),size:15);line.zPosition=31}
+                for (rank,id) in order.enumerated(){let line=self.label("\(rank+1). Игрок \(self.player(id)+1) • \(Int(self.progress[id]/8)) нажатий",at:CGPoint(x:0,y:18-CGFloat(rank)*25),size:15);line.zPosition=31}
                 self.button("МЕНЮ",at:CGPoint(x:0,y:-92),width:160){[weak self] in self?.controller?.openMenu()}
                 self.children.last?.zPosition=31
             }

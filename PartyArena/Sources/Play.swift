@@ -185,7 +185,7 @@ final class PlayScene: ArenaScene {
         }
     }
     private func setupGame(){
-        clock = [2,15,19,28].contains(game) ? 75:45
+        clock = [2,8,15,19,28].contains(game) ? 75:45
         if [1,9,17,20].contains(game){makeBall(11,game==1 || game==17 ? .white:.systemOrange)}
         if game==5 {spawnItem(kind:"apple")}
         if game==7 {holder = Int.random(in:0..<participants);hazard = 8;showDynamite()}
@@ -463,6 +463,10 @@ final class PlayScene: ArenaScene {
             UserDefaults.standard.synchronize()
         }
         Store.shared.addTime(game,dt)
+        if game==8 && fighters.prefix(humans).contains(where:{$0.alive}) {
+            if elapsed>=30 {AchievementCenter.shared.mark("laser30")}
+            if elapsed>=60 {AchievementCenter.shared.mark("laser60")}
+        }
         if game==30 || game==32 {
             choiceDelay+=dt
             if turn>=humans && choiceDelay>0.8 {
@@ -512,7 +516,10 @@ final class PlayScene: ArenaScene {
             if ((game==3 || game==6) && distance(position,.zero)>110) || (game==29 && (abs(position.x)>CGFloat(hazard*2.2) || abs(position.y)>CGFloat(hazard))) {eliminate(id);continue}
             else if !field.insetBy(dx:12,dy:12).contains(position) {
                 if [3,6,15,16,26].contains(game) {damage(id,1)}
-                fighters[id].node.position.x = max(-252,min(252,position.x));fighters[id].node.position.y = max(-107,min(107,position.y));fighters[id].velocity = CGVector(dx:-fighters[id].velocity.dx*0.3,dy:-fighters[id].velocity.dy*0.3)
+                let limits=field.insetBy(dx:13,dy:13)
+                fighters[id].node.position.x = max(limits.minX,min(limits.maxX,position.x))
+                fighters[id].node.position.y = max(limits.minY,min(limits.maxY,position.y))
+                fighters[id].velocity = CGVector(dx:-fighters[id].velocity.dx*0.3,dy:-fighters[id].velocity.dy*0.3)
             }
         }
         if ![5,12,24,27].contains(game) {pushArena(dt)}
@@ -704,7 +711,12 @@ final class PlayScene: ArenaScene {
             let vx = object.userData?["vx"] as? CGFloat ?? 0,vy = object.userData?["vy"] as? CGFloat ?? 0
             object.position.x+=vx*CGFloat(dt);object.position.y+=vy*CGFloat(dt)
             if !field.contains(object.position) || self.objects.contains(where:{$0.name=="wall" && distance($0.position,object.position)<25}) {object.removeFromParent();continue}
-            for i in fighters.indices where i != owner && fighters[i].alive && distance(object.position,fighters[i].node.position)<22 {damage(i,1);fighters[owner].score+=1;object.removeFromParent();break}
+            for i in fighters.indices where i != owner && fighters[i].alive && distance(object.position,fighters[i].node.position)<22 {
+                damage(i,1);fighters[owner].score+=1
+                if owner<humans && game==21 {AchievementCenter.shared.increment("snowHits")}
+                if owner<humans && game==10 {AchievementCenter.shared.increment("spaceHits")}
+                object.removeFromParent();break
+            }
         }
         objects.removeAll{$0.parent == nil}
     }
@@ -718,6 +730,7 @@ final class PlayScene: ArenaScene {
                 if game==1 {
                     let team=ball.position.x>0 ? 0:1
                     teamGoals[team]+=1
+                    if fighters.indices.contains(0) && soccerTeam(0)==team {AchievementCenter.shared.increment("goals")}
                     for id in fighters.indices where soccerTeam(id)==team {fighters[id].score=teamGoals[team]}
                     let goalText=label("ГОЛ!",at:CGPoint(x:0,y:20),size:45,color:SKColor.players[team])
                     goalText.zPosition=16;goalText.run(.sequence([.scale(to:1.4,duration:0.3),.fadeOut(withDuration:0.7),.removeFromParent()]))
@@ -912,7 +925,7 @@ final class PlayScene: ArenaScene {
         }
     }
     private func collect(_ dt:Double,kind:String,interval:Double){if spawn>interval {spawn = 0;spawnItem(kind:kind)};pickups()}
-    private func pickups(){for item in objects where item.name?.hasPrefix("item")==true {for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<26 {let points=Int(String(item.name?.dropFirst(4) ?? "1")) ?? 1;fighters[i].score+=points;if game==13 {let plus=label("+\(points)",at:item.position,size:19,color:.systemYellow);plus.run(.sequence([.moveBy(x:0,y:27,duration:0.4),.fadeOut(withDuration:0.2),.removeFromParent()]))};item.removeFromParent();break}};objects.removeAll{$0.parent == nil}}
+    private func pickups(){for item in objects where item.name?.hasPrefix("item")==true {for i in fighters.indices where fighters[i].alive && distance(item.position,fighters[i].node.position)<26 {let points=Int(String(item.name?.dropFirst(4) ?? "1")) ?? 1;fighters[i].score+=points;if game==13 {if i<humans {AchievementCenter.shared.increment("coins",by:points)};let plus=label("+\(points)",at:item.position,size:19,color:.systemYellow);plus.run(.sequence([.moveBy(x:0,y:27,duration:0.4),.fadeOut(withDuration:0.2),.removeFromParent()]))};item.removeFromParent();break}};objects.removeAll{$0.parent == nil}}
     private func parkour(_ dt:Double){for i in fighters.indices where fighters[i].alive {if fighters[i].node.position.x>235 {fighters[i].score+=3;fighters[i].node.position.x = -235};if abs(fighters[i].node.position.x.truncatingRemainder(dividingBy:95))<8 && abs(fighters[i].node.position.y)<25 {fighters[i].velocity.dx *= -0.5}}}
     private func tilePoint(_ key:Int)->CGPoint {CGPoint(x:CGFloat(key/5)*46-253,y:CGFloat(key%5)*46-92)}
     private func fallingTiles(_ dt:Double){

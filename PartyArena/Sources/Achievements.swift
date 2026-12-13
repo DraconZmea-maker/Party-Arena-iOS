@@ -112,6 +112,16 @@ final class AchievementCenter {
         }
     }
     func date(_ item:Achievement)->Date? {defaults.object(forKey:"achievement.unlocked.\(item.id)") as? Date}
+    func detail(_ item:Achievement)->String {
+        switch item.metric {
+        case "react350","react250","react200":return "Реакция быстрее \(item.metric.dropFirst(5)) мс без фальстарта"
+        case "time25","time10","time03":return "Погрешность не более \(["time25":"0,25","time10":"0,10","time03":"0,03"][item.metric] ?? "0") с"
+        case "distinctPlayed":return "Сыграть в \(item.goal) разных мини-игр"
+        case "distinctWon":return "Победить во всех \(item.goal) мини-играх"
+        case "allAchievements":return "Выполнить предыдущие 99 достижений"
+        default:return "\(item.name) • цель: \(item.goal)"
+        }
+    }
     var showNumbers:Bool {
         get{defaults.bool(forKey:"achievement.showNumbers")}
         set{defaults.set(newValue,forKey:"achievement.showNumbers")}
@@ -119,7 +129,7 @@ final class AchievementCenter {
 }
 
 final class AchievementsScene:ArenaScene {
-    private var category=0,page=0,filter=0
+    private var category=0,page=0,viewFilter=0
     override func didMove(to view:SKView){draw()}
     private func draw(){
         removeAllChildren();buttons.removeAll();background()
@@ -130,8 +140,8 @@ final class AchievementsScene:ArenaScene {
         for cat in 0..<5 {
             button("\(sections[cat]) \(all.filter{$0.category==cat && center.unlocked($0)}.count)/20",at:CGPoint(x:CGFloat(cat)*150-300,y:109),width:140,color:cat==category ? .systemPurple:.systemIndigo){[weak self] in self?.category=cat;self?.page=0;self?.draw()}
         }
-        button(["ВСЕ","ПОЛУЧЕНЫ","НЕ ПОЛУЧЕНЫ"][filter],at:CGPoint(x:0,y:-163),width:185){[weak self] in self?.filter=(self!.filter+1)%3;self?.page=0;self?.draw()}
-        let visible=all.filter{$0.category==category && (filter==0 || center.unlocked($0)==(filter==1))}
+        button(["ВСЕ","ПОЛУЧЕНЫ","НЕ ПОЛУЧЕНЫ"][viewFilter],at:CGPoint(x:0,y:-163),width:185){[weak self] in self?.viewFilter=(self!.viewFilter+1)%3;self?.page=0;self?.draw()}
+        let visible=all.filter{$0.category==category && (viewFilter==0 || center.unlocked($0)==(viewFilter==1))}
         for (index,item) in visible.dropFirst(page*5).prefix(5).enumerated() {
             let y=CGFloat(2-index)*43-23,done=center.unlocked(item)
             let panel=SKShapeNode(rectOf:CGSize(width:650,height:38),cornerRadius:8)
@@ -140,9 +150,18 @@ final class AchievementsScene:ArenaScene {
             let icon=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-11,y:-11,width:22,height:22),transform:nil))
             icon.position=CGPoint(x:-310,y:y);icon.fillColor=SKColor(hue:CGFloat(item.id%100)/100,saturation:0.8,brightness:done ? 1:0.4,alpha:1)
             icon.strokeColor = .white;addChild(icon)
-            label("\(item.id). \(item.name)",at:CGPoint(x:-120,y:y),size:14,color:done ? .white:.lightGray)
+            let title=label("\(item.id). \(item.name)",at:CGPoint(x:-267,y:y+7),size:12,color:done ? .white:.lightGray)
+            title.horizontalAlignmentMode = .left
+            let detail=label(center.detail(item),at:CGPoint(x:-267,y:y-10),size:8,color:.lightGray)
+            detail.horizontalAlignmentMode = .left
+            label(item.rarity,at:CGPoint(x:74,y:y+7),size:9,color:.systemYellow)
             let amount=center.progress(item)
             let percent=done ? 100:min(99,Int(Double(amount)/Double(item.goal)*100))
+            let track=SKShapeNode(rectOf:CGSize(width:96,height:6),cornerRadius:3)
+            track.fillColor = .darkGray;track.strokeColor = .clear;track.position=CGPoint(x:160,y:y-10);addChild(track)
+            let bar=SKShapeNode(rectOf:CGSize(width:max(1,CGFloat(percent)*0.96),height:6),cornerRadius:3)
+            bar.fillColor = done ? .systemGreen:.systemTeal;bar.strokeColor = .clear
+            bar.position=CGPoint(x:112+CGFloat(percent)*0.48,y:y-10);addChild(bar)
             let status=center.showNumbers ? "\(amount)/\(item.goal)":"\(percent)%"
             let key="progress\(item.id)"
             let count=label(status,at:CGPoint(x:270,y:y),size:14,color:done ? .systemGreen:.white,name:key)

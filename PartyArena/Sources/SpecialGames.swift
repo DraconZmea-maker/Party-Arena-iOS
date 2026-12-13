@@ -178,7 +178,7 @@ final class SpecialGameScene: ArenaScene {
         dial.position=CGPoint(x:0,y:15);addChild(dial)
         heading(String(format:"Запомните время: %.2f с",targetSeconds))
         clockLabel=label("0,00",at:CGPoint(x:0,y:15),size:28,color:.white,name:"timeClock")
-        for id in 0..<count {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[original(id)]){[weak self] in self?.stopTimer(id)}}
+        for id in 0..<humans {button("СТОП \(id+1)",at:zone(id),width:125,color:SKColor.players[original(id)]){[weak self] in self?.stopTimer(id)}}
     }
     private func stopTimer(_ id:Int){
         guard started,!ended,!submitted[id] else{return}

@@ -369,6 +369,30 @@ final class PlayScene: ArenaScene {
         guard started && !finished && !pausedGame && potatoPauseRemaining<=0 && fighters[id].alive && fighters[id].cooldown<=0 else{return}
         if game==23 || game==31 { reaction(id);return }
         if game==24 {return}
+        if game==3 {
+            let origin=fighters[id].node.position
+            var direction=fighters[id].input
+            if hypot(direction.dx,direction.dy)<0.15 {
+                if let nearest=fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(origin,fighters[$0].node.position)<distance(origin,fighters[$1].node.position)}) {
+                    direction=unit(from:origin,to:fighters[nearest].node.position)
+                }
+            }
+            let length=max(0.001,hypot(direction.dx,direction.dy))
+            direction=CGVector(dx:direction.dx/length,dy:direction.dy/length)
+            fighters[id].cooldown=0.5
+            fighters[id].node.run(.sequence([.scaleX(to:1.22,duration:0.12),.scaleX(to:1,duration:0.18)]))
+            for other in fighters.indices where other != id && fighters[other].alive {
+                let p=fighters[other].node.position,dx=p.x-origin.x,dy=p.y-origin.y,d=hypot(dx,dy)
+                if d<54 && d>0.1 && (dx*direction.dx+dy*direction.dy)/d>0.55 {
+                    fighters[other].velocity.dx+=direction.dx*240
+                    fighters[other].velocity.dy+=direction.dy*240
+                    let flash=SKShapeNode(circleOfRadius:13);flash.fillColor=.systemYellow;flash.strokeColor=.white
+                    flash.position=CGPoint(x:(p.x+origin.x)/2,y:(p.y+origin.y)/2);addChild(flash)
+                    flash.run(.sequence([.group([.scale(to:2,duration:0.2),.fadeOut(withDuration:0.2)]),.removeFromParent()]))
+                }
+            }
+            return
+        }
         if game==28 { fighters[id].velocity.dy += 155;return }
         if [1,9,17,20].contains(game){
             if let ball = ball, distance(ball.position,fighters[id].node.position)<55 {let dir = unit(from:fighters[id].node.position,to:ball.position);ballVelocity = CGVector(dx:dir.dx*250,dy:dir.dy*250); fighters[id].cooldown = 0.3 }
@@ -435,7 +459,7 @@ final class PlayScene: ArenaScene {
             if game==32 {if turn<humans,let name=node?.name,name.hasPrefix("chest"),let id=Int(name.dropFirst(5)){pickChest(id)};continue}
             let corners = [CGPoint(x:-300,y:-105),CGPoint(x:300,y:60),CGPoint(x:-300,y:60),CGPoint(x:300,y:-105)]
             if let id = (0..<humans).min(by:{distance(corners[$0],point)<distance(corners[$1],point)}),distance(corners[id],point)<CGFloat(70*Store.shared.joystickScale) {
-                if game==10 {fire(id)}
+                if game==10 || game==3 {fire(id)}
                 inputTouches[ObjectIdentifier(touch)] = (id,corners[id])
                 if game != 10 {updateTouch(touch)}
             } else {
@@ -636,6 +660,7 @@ final class PlayScene: ArenaScene {
         }
         else if [0,4,10,14,18,21].contains(game),let enemy = fighters.indices.filter({$0 != id && fighters[$0].alive}).min(by:{distance(fighters[$0].node.position,fighters[id].node.position)<distance(fighters[$1].node.position,fighters[id].node.position)}) {target = fighters[enemy].node.position}
         if [0,4,14,18,29].contains(game) && Double.random(in:0...1)<[0.1,0.23,0.42][difficulty] {fire(id)}
+        if game==3 && fighters[id].cooldown<=0 && distance(fighters[id].node.position,target)<52 {fire(id)}
         if game==10 || game==21 {target=battleBotTarget(id,defaultTarget:target)}
         if [1,9,17,20].contains(game) && distance(fighters[id].node.position,target)<45 {fire(id)}
         if game==7 {

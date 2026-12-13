@@ -55,6 +55,10 @@ final class GameController: UIViewController {
         let size=CGSize(width:852,height:393)
         let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
         if game==17 {show(PinballScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        else if game==28 {
+            if tournament==nil && track==nil {show(HorseLevelScene(size:size,controller:self,humans:humans,bots:bots))}
+            else {show(HorseRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<HorseCourse.tracks.count)))}
+        }
         else if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==35 {
             if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
@@ -62,8 +66,9 @@ final class GameController: UIViewController {
         }
         else if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
+        else if game==15 && tournament==nil && track==nil {show(ParkourLevelScene(size:size,controller:self,humans:humans,bots:bots))}
         else if game==2 || game==15 {
-            show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<5)))
+            show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<(game==15 ? 15:5))))
         } else {show(PlayScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
     }
 }

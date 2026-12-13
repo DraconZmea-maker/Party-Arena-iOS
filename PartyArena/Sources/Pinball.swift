@@ -4,7 +4,7 @@ import SpriteKit
 // Four independently operated pinball bats. Match state belongs only to this scene.
 final class PinballScene: ArenaScene {
     let humans:Int, bots:Int, tournament:Tournament?
-    private let bounds=CGRect(x:-355,y:-139,width:710,height:278)
+    private let arenaBounds=CGRect(x:-355,y:-139,width:710,height:278)
     private var bats:[SKNode]=[]
     private var batAngles:[CGFloat]=[]
     private var batTimers:[Double]=[0,0,0,0]
@@ -14,6 +14,7 @@ final class PinballScene: ArenaScene {
     private var score=[0,0], elapsed=0.0, last=0.0
     private var started=false, done=false, serving=false
     private var scoreLabel:SKLabelNode?
+    private func distance(_ a:CGPoint,_ b:CGPoint)->CGFloat {hypot(a.x-b.x,a.y-b.y)}
     private func original(_ id:Int)->Int {tournament?.activeIDs[id] ?? id}
     private func team(_ id:Int)->Int {id==0 || id==3 ? 0:1}
     private func slot(_ id:Int)->CGPoint { [CGPoint(x:-310,y:-89),CGPoint(x:310,y:89),CGPoint(x:310,y:-89),CGPoint(x:-310,y:89)][id] }
@@ -24,7 +25,7 @@ final class PinballScene: ArenaScene {
     required init?(coder:NSCoder){fatalError()}
     override func didMove(to view:SKView){
         background()
-        let field=SKShapeNode(rect:bounds,cornerRadius:24)
+        let field=SKShapeNode(rect:arenaBounds,cornerRadius:24)
         field.fillColor=SKColor(red:0.14,green:0.09,blue:0.31,alpha:1)
         field.strokeColor=.systemPurple;field.lineWidth=7;addChild(field)
         for x in [-355.0,355.0] {
@@ -101,8 +102,8 @@ final class PinballScene: ArenaScene {
         for _ in 0..<steps {
             let previous=ball.position
             ball.position.x+=velocity.dx*step;ball.position.y+=velocity.dy*step
-            if abs(ball.position.y)>bounds.maxY-10 {
-                ball.position.y=max(bounds.minY+10,min(bounds.maxY-10,ball.position.y));velocity.dy = -velocity.dy
+            if abs(ball.position.y)>arenaBounds.maxY-10 {
+                ball.position.y=max(arenaBounds.minY+10,min(arenaBounds.maxY-10,ball.position.y));velocity.dy = -velocity.dy
             }
             for y in [-108.0,108.0] {
                 let center=CGPoint(x:0,y:CGFloat(y)),dx=ball.position.x-center.x,dy=ball.position.y-center.y
@@ -126,7 +127,7 @@ final class PinballScene: ArenaScene {
                     ball.position.x+=sign*5
                 }
             }
-            if abs(ball.position.x)>bounds.maxX-9 {
+            if abs(ball.position.x)>arenaBounds.maxX-9 {
                 if abs(ball.position.y)<52 {
                     score[ball.position.x<0 ? 1:0]+=1
                     scoreLabel?.text="\(score[0]) : \(score[1])"
@@ -134,7 +135,7 @@ final class PinballScene: ArenaScene {
                     run(.sequence([.wait(forDuration:0.7),.run{[weak self] in self?.serve()}]))
                     break
                 }
-                ball.position.x=max(bounds.minX+9,min(bounds.maxX-9,ball.position.x));velocity.dx = -velocity.dx
+                ball.position.x=max(arenaBounds.minX+9,min(arenaBounds.maxX-9,ball.position.x));velocity.dx = -velocity.dx
             }
         }
         if elapsed>=45 {finish()}

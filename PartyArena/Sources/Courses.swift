@@ -1,6 +1,23 @@
 import UIKit
 import SpriteKit
 
+final class ParkourLevelScene:ArenaScene {
+    let humans:Int,bots:Int
+    init(size:CGSize,controller:GameController,humans:Int,bots:Int){self.humans=humans;self.bots=bots;super.init(size:size,controller:controller)}
+    required init?(coder:NSCoder){fatalError()}
+    override func didMove(to view:SKView){
+        background();label("ПАРКУР • 15 УРОВНЕЙ",at:CGPoint(x:0,y:156),size:26,color:.systemYellow)
+        for id in 0..<15 {
+            let x=CGFloat(id%5)*145-290,y=CGFloat(1-id/5)*96-10
+            button("УРОВЕНЬ \(id+1)",at:CGPoint(x:x,y:y),width:135){[weak self] in
+                guard let self=self else{return}
+                self.controller?.startGame(15,humans:self.humans,bots:self.bots,track:id)
+            }
+        }
+        button("НАЗАД",at:CGPoint(x:0,y:-166),width:130){[weak self] in self?.controller?.openMenu()}
+    }
+}
+
 final class CourseScene: ArenaScene {
     let game:Int,humans:Int,bots:Int,tournament:Tournament?
     let track:Int
@@ -24,7 +41,7 @@ final class CourseScene: ArenaScene {
     override func didMove(to view:SKView){
         background()
         if game==2 {drawTrack()} else {drawParkour()}
-        label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : ["ПАРКУР: КАНЬОН","ПАРКУР: ФАБРИКА","ПАРКУР: ЛЁД"][track%3],at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
+        label(game==2 ? ["ГОРОД","ПУСТЫНЯ","ЛЕС","СНЕГ","АВТОДРОМ"][track%5] : "ПАРКУР • УРОВЕНЬ \(track%15+1)",at:CGPoint(x:0,y:158),size:26,color:.systemYellow)
         hud=label("",at:CGPoint(x:0,y:132),size:14)
         button("МЕНЮ",at:CGPoint(x:320,y:155),width:80){[weak self] in self?.controller?.openMenu()}
         let starts:[CGPoint]=game==2 ?
@@ -96,7 +113,8 @@ final class CourseScene: ArenaScene {
     }
     private func drawParkour(){
         let map=track%3
-        parkourPits=map==0 ? [-86,114]:map==1 ? [-117,81]:[-50,147]
+        let stage=track/3
+        parkourPits=map==0 ? [-86+CGFloat(stage*4),114-CGFloat(stage*5)]:map==1 ? [-117+CGFloat(stage*3),81+CGFloat(stage*4)]:[-50-CGFloat(stage*5),147-CGFloat(stage*4)]
         let sky=SKShapeNode(rectOf:CGSize(width:540,height:220))
         sky.fillColor = [SKColor.systemOrange,.systemIndigo,.systemCyan][map].withAlphaComponent(0.25)
         sky.strokeColor = .clear;sky.zPosition = -3;addChild(sky)
@@ -109,7 +127,7 @@ final class CourseScene: ArenaScene {
             ground.zPosition = -1;addChild(ground)
         }
         for i in 0..<8 {
-            let x=CGFloat(i)*67-220
+            let x=parkourObstacle(i)
             let block=SKShapeNode(rectOf:CGSize(width:i%3==0 ? 32:44,height:12),cornerRadius:3)
             block.position=CGPoint(x:x,y:CGFloat(i%3)*25-82)
             block.fillColor=i%4==0 ? .systemRed:.systemGray;block.strokeColor = .white
@@ -131,6 +149,9 @@ final class CourseScene: ArenaScene {
         let finish=SKShapeNode(rectOf:CGSize(width:8,height:205))
         finish.position=CGPoint(x:245,y:0);finish.fillColor = .systemYellow;finish.strokeColor = .clear
         addChild(finish)
+    }
+    private func parkourObstacle(_ i:Int)->CGFloat {
+        CGFloat(i)*67-220+CGFloat((track/3+i*7)%5-2)*CGFloat(2+track/3)
     }
     override func touchesBegan(_ touches:Set<UITouch>,with event:UIEvent?){
         for touch in touches {
@@ -245,7 +266,7 @@ final class CourseScene: ArenaScene {
         let p=cars[id].position
         if id>=humans {
             steering[id].dx=1
-            let obstacleAhead=(0..<8).contains{let x=CGFloat($0)*67-220;return x-p.x>0 && x-p.x<40}
+            let obstacleAhead=(0..<8).contains{let x=parkourObstacle($0);return x-p.x>0 && x-p.x<45}
             let pitAhead=parkourPits.contains{$0-p.x>0 && $0-p.x<43}
             if (obstacleAhead || pitAhead) && jump[id]<=0 {jump[id]=0.7}
         }
@@ -263,7 +284,7 @@ final class CourseScene: ArenaScene {
             return
         }
         for i in 0..<8 {
-            let x=CGFloat(i)*67-220
+            let x=parkourObstacle(i)
             if abs(cars[id].position.x-x)<14 && jump[id]<=0 {
                 cars[id].position.x=checkpoints[id]
                 break

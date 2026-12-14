@@ -270,7 +270,7 @@ final class SpecialGameScene: ArenaScene {
     }
     private func startCups(){
         phase=0;round=0
-        cups=Array(0..<6);original=Array(0..<count)
+        cups=Array(0..<6);original=Array(repeating:Int.random(in:0..<count),count:count)
         refreshCircleTracking()
         drawCups()
         // The initial reveal stays visible through the common countdown.
@@ -289,7 +289,8 @@ final class SpecialGameScene: ArenaScene {
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
             disk.name="cup\(identity)";addChild(disk);cupNodes[identity]=disk
         }
-        heading(phase==0 ? "Запомни все цвета" : phase==1 ? "Круги переворачиваются" : phase==2 ? "Следи за кругами" : "ВЫБИРАЕТ \(player(turn)) • \(submitted.prefix(count).filter{$0}.count)/\(count)")
+        let names=["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ","ОРАНЖЕВЫЙ","ФИОЛЕТОВЫЙ"]
+        heading(phase==0 ? "Запомни \(names[original[0]]) круг • видны все цвета" : phase==1 ? "Круги переворачиваются" : phase==2 ? "Следи за кругами" : "ВЫБИРАЕТ \(player(turn)) • \(submitted.prefix(count).filter{$0}.count)/\(count)")
     }
     private func flipCups(){
         guard game==37 && phase==0 && started else{return}
@@ -349,7 +350,7 @@ final class SpecialGameScene: ArenaScene {
         round+=1
         if round==5 {finish();return}
         phase=0;submitted=Array(repeating:false,count:4);answers=Array(repeating:-1,count:4)
-        cups=Array(0..<6);refreshCircleTracking();drawCups()
+        cups=Array(0..<6);original=Array(repeating:Int.random(in:0..<count),count:count);refreshCircleTracking();drawCups()
         run(.sequence([.wait(forDuration:1.4),.run{[weak self] in self?.flipCups()}]))
     }
     private func startBees(){

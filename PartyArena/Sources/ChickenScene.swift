@@ -194,7 +194,7 @@ final class ChickenScene:ArenaScene {
                 tournament.award(order,draw:draw,tieRanks:ranks)
                 if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
                 self.controller?.show(TournamentResultScene(size:self.size,controller:self.controller!,tournament:tournament,order:tournament.lastOrder))
-            } else {self.button("МЕНЮ",at:CGPoint(x:0,y:-166),width:140){[weak self] in self?.controller?.openMenu()}}
+            } else {self.postMatchButtons(y:-163)}
         }
     }
 }

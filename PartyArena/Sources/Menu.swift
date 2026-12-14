@@ -146,7 +146,9 @@ final class MenuScene: ArenaScene {
         if let saved=Tournament.restore() {
             button("ПРОДОЛЖИТЬ ТУРНИР \(saved.round)/\(saved.games.count)",at:CGPoint(x:0,y:-142),width:290,color:.systemGreen){[weak self] in
                 guard let self=self else{return}
-                self.controller?.startGame(saved.games[saved.round],humans:saved.humans,bots:saved.bots,tournament:saved)
+                if saved.round>=saved.games.count {
+                    self.controller?.show(TournamentResultScene(size:self.size,controller:self.controller!,tournament:saved,order:saved.lastOrder))
+                } else {self.controller?.startGame(saved.games[saved.round],humans:saved.humans,bots:saved.bots,tournament:saved)}
             }
         }
         label("Один телефон • До четырёх игроков • Без интернета",at:CGPoint(x:0,y:-118),size:15,color:.systemTeal)
@@ -478,12 +480,12 @@ final class Tournament: Codable {
     var activeBots:Int{activeIDs.count-activeHumans}
     init(games:[Int],humans:Int,bots:Int){self.games = games;self.humans = humans;self.bots = bots;activeIDs=Array(0..<(humans+bots))}
     func save(){
-        guard round<games.count,let data=try? JSONEncoder().encode(self) else{return}
+        guard let data=try? JSONEncoder().encode(self) else{return}
         UserDefaults.standard.set(data,forKey:"arena.tournament.v1")
     }
     static func restore()->Tournament? {
         guard let data=UserDefaults.standard.data(forKey:"arena.tournament.v1"),
-              let result=try? JSONDecoder().decode(Tournament.self,from:data),result.round<result.games.count else{return nil}
+              let result=try? JSONDecoder().decode(Tournament.self,from:data),result.round<=result.games.count else{return nil}
         for index in result.games.indices where !MiniGame.availableIDs.contains(result.games[index]) {
             result.games[index]=MiniGame.availableIDs[(index+result.round)%MiniGame.availableIDs.count]
         }

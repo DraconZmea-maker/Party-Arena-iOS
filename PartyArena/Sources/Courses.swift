@@ -217,7 +217,8 @@ final class CourseScene: ArenaScene {
         if elapsed>=120 {end()}
     }
     private func drive(_ id:Int,_ dt:Double){
-        let p=cars[id].position,goal=racePoints[nextGate[id]]
+        let p=cars[id].position
+        let goal=nextGate[id]==0 ? CGPoint(x:finishPoint.x+finishDirection.dx*24,y:finishPoint.y+finishDirection.dy*24):racePoints[nextGate[id]]
         if id>=humans {
             let dx=goal.x-p.x,dy=goal.y-p.y,mag=max(1,hypot(dx,dy))
             let obstacle=cars.indices.first{other in

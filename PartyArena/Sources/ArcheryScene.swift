@@ -140,7 +140,7 @@ final class ArcheryScene: ArenaScene {
         presentVictory(at:winners.map{_ in CGPoint(x:0,y:40)},draw:draw){[weak self] in
             guard let self=self else{return}
             AchievementCenter.shared.recordMatch(game:14,winners:draw ? []:winners.map{self.original($0)},humans:self.humans,bots:self.bots,draw:draw)
-            if draw {Store.shared.recordDraw()} else {for id in winners {Store.shared.record(self.original(id))}}
+            if draw {Store.shared.recordDraw()} else {Store.shared.recordTeam(winners.map{self.original($0)})}
             if let t=self.tournament {
                 let ranks=order.map{ id in self.scores.prefix(self.count).filter{$0>self.scores[id]}.count }
                 t.award(order,draw:draw,tieRanks:ranks)

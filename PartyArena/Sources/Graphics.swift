@@ -136,7 +136,17 @@ enum ArenaArt {
             icon.size=CGSize(width:source.size.width/ratio*scale,height:source.size.height/ratio*scale)
             icon.position=position;icon.zPosition=3;root.addChild(icon)
         }
-        addGlyph(symbols[index],at:CGPoint(x:-size.width*0.07,y:6),scale:min(size.height*0.59,53),color:.white)
+        if index==14 {
+            let radius=min(size.height*0.32,30)
+            for (fraction,color) in [(CGFloat(1),SKColor.systemBlue),(0.62,.systemRed),(0.28,.systemYellow)] {
+                let ring=SKShapeNode(circleOfRadius:radius*fraction);ring.fillColor=color;ring.strokeColor = .white
+                ring.lineWidth=1.5;ring.position=CGPoint(x:8,y:5);ring.zPosition=3;root.addChild(ring)
+            }
+            let shaft=SKShapeNode(rectOf:CGSize(width:size.width*0.45,height:3));shaft.fillColor = .brown
+            shaft.strokeColor = .white;shaft.zRotation = -.pi/8;shaft.position=CGPoint(x:-size.width*0.14,y:-2)
+            shaft.zPosition=4;root.addChild(shaft)
+            addGlyph("arrow.up.right",at:CGPoint(x:5,y:10),scale:19,color:.white)
+        } else {addGlyph(symbols[index],at:CGPoint(x:-size.width*0.07,y:6),scale:min(size.height*0.59,53),color:.white)}
         addGlyph(details[index],at:CGPoint(x:size.width*0.25,y:size.height*0.17),
                  scale:min(size.height*0.27,24),color:.systemYellow)
         let plate=SKShapeNode(rectOf:CGSize(width:37,height:12),cornerRadius:5)

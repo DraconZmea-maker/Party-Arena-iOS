@@ -219,7 +219,7 @@ final class SpecialGameScene: ArenaScene {
         if remaining.isEmpty {finish()} else {advanceTurn();drawChests()}
     }
     private func drawCards(){
-        clear("card")
+        clear("card");clear("foundCard")
         for i in cards.indices {
             let x=CGFloat(i%10)*53-239,y=CGFloat(i/10)*67-66
             let card=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)

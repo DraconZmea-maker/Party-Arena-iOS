@@ -199,6 +199,8 @@ final class StatisticsScene: ArenaScene {
         for i in 0..<4 { label("\(["КРАСНЫЙ","СИНИЙ","ЗЕЛЁНЫЙ","ЖЁЛТЫЙ"][i]): \(store.wins(i)) побед",at:CGPoint(x:-230+CGFloat(i%2)*460,y:65-CGFloat(i/2)*30),size:16,color:SKColor.players[i]) }
         let ranked = MiniGame.availableIDs.sorted { store.gameTime($0)>store.gameTime($1) }
         label("ЧАЩЕ ВСЕГО: \(MiniGame.all[ranked[0]].title)",at:CGPoint(x:0,y:-6),size:17)
+        let popular=ArenaArt.cover(ranked[0],size:CGSize(width:55,height:37))
+        popular.position=CGPoint(x:-227,y:-5);addChild(popular)
         let total = ranked.reduce(0.0){$0+store.gameTime($1)}
         var angle:CGFloat = -.pi/2
         for i in ranked where store.gameTime(i)>0 {

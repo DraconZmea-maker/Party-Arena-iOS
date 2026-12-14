@@ -172,9 +172,14 @@ final class AchievementsScene:ArenaScene {
             let panel=SKShapeNode(rectOf:CGSize(width:650,height:38),cornerRadius:8)
             panel.position=CGPoint(x:0,y:y);panel.fillColor=done ? .systemIndigo:.darkGray
             panel.strokeColor=done ? .systemGreen:.lightGray;addChild(panel)
-            let icon=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-11,y:-11,width:22,height:22),transform:nil))
-            icon.position=CGPoint(x:-310,y:y);icon.fillColor=SKColor(hue:CGFloat(item.id%100)/100,saturation:0.8,brightness:done ? 1:0.4,alpha:1)
-            icon.strokeColor = .white;addChild(icon)
+            if item.metric.hasPrefix("win"),let game=Int(item.metric.dropFirst(3)),MiniGame.availableIDs.contains(game) {
+                let icon=ArenaArt.cover(game,size:CGSize(width:29,height:29))
+                icon.position=CGPoint(x:-310,y:y);icon.setScale(0.72);icon.alpha=done ? 1:0.5;addChild(icon)
+            } else {
+                let icon=SKShapeNode(path:CGPath(ellipseIn:CGRect(x:-11,y:-11,width:22,height:22),transform:nil))
+                icon.position=CGPoint(x:-310,y:y);icon.fillColor=SKColor(hue:CGFloat(item.id%100)/100,saturation:0.8,brightness:done ? 1:0.4,alpha:1)
+                icon.strokeColor = .white;addChild(icon)
+            }
             let title=label("\(item.id). \(item.name)",at:CGPoint(x:-267,y:y+7),size:12,color:done ? .white:.lightGray)
             title.horizontalAlignmentMode = .left
             let detail=label(center.detail(item),at:CGPoint(x:-267,y:y-10),size:8,color:.lightGray)

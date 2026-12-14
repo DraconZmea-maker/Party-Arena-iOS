@@ -16,11 +16,12 @@ final class SpecialGameScene: ArenaScene {
     private var target = 0
     private var targetSeconds = 0.0
     private var loot:[Int] = []
+    private var treasureCount=Array(repeating:0,count:4)
     private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:], foundOwner:[Int:Int]=[:]
     private var botTurnReady=0.0
     private var cups = Array(0..<6), original = Array(0..<4)
     private let cupColors:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemOrange,.systemPurple]
-    private var cupNodes:[SKShapeNode]=[]
+    private var cupNodes:[Int:SKShapeNode]=[:]
     private var revealPending=false
     private var botChestReady=Array(repeating:0.0,count:4)
     private var cupMoves:[(Int,Int)]=[]
@@ -205,11 +206,12 @@ final class SpecialGameScene: ArenaScene {
             box.name="chest\(i)";addChild(box)
             symbol("✦",x,y,24,"chest\(i)")
         }
-        heading("Ход: \(player(turn)) • сундуков: \(remaining.count) • " + (0..<count).map{"\(original($0)+1): \(scores[$0])"}.joined(separator:"   "))
+        heading("Ход: \(player(turn)) • сундуков: \(remaining.count) • " + (0..<count).map{"\(original($0)+1): \(treasureCount[$0]) сокр. / \(scores[$0]) очк."}.joined(separator:"   "))
     }
     private func chooseChest(_ id:Int){
         guard !ended,remaining.remove(id) != nil else{return}
         scores[turn]=max(0,scores[turn]+loot[id])
+        if loot[id]>0 {treasureCount[turn]+=1}
         for child in children where child.name=="chest\(id)" {child.removeFromParent()}
         let x=CGFloat(id%6)*91-227,y=CGFloat(id/6)*82-48
         let reveal=symbol("\(loot[id])",x,y,30,"reveal")
@@ -281,7 +283,7 @@ final class SpecialGameScene: ArenaScene {
             disk.fillColor=phase==0 || phase==3 ? cupColors[identity]:.systemIndigo
             disk.strokeColor = .white;disk.lineWidth=3
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
-            disk.name="cup\(identity)";addChild(disk);cupNodes.append(disk)
+            disk.name="cup\(identity)";addChild(disk);cupNodes[identity]=disk
         }
         heading(phase==0 ? "Запомни свой цветной круг" : phase==1 ? "Следи за перемешиванием" : "Выбери положение своего круга")
     }
@@ -315,7 +317,11 @@ final class SpecialGameScene: ArenaScene {
     private func scoreCups(){
         guard !revealPending else{return}
         revealPending=true;phase=3
-        for identity in 0..<6 {cupNodes[identity].run(.sequence([.scaleX(to:0.08,duration:0.18),.run{[weak self] in self?.cupNodes[identity].fillColor=self?.cupColors[identity] ?? .white},.scaleX(to:1,duration:0.18)]))}
+        for identity in 0..<6 {
+            cupNodes[identity]?.run(.sequence([.scaleX(to:0.08,duration:0.18),.run{[weak self] in
+                self?.cupNodes[identity]?.fillColor=self?.cupColors[identity] ?? .white
+            },.scaleX(to:1,duration:0.18)]))
+        }
         run(.sequence([.wait(forDuration:0.8),.run{[weak self] in self?.resolveCups()}]))
     }
     private func resolveCups(){

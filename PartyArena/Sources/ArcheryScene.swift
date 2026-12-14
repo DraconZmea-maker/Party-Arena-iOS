@@ -151,8 +151,7 @@ final class ArcheryScene: ArenaScene {
                 panel.strokeColor = .systemYellow;panel.zPosition=30;self.addChild(panel)
                 self.label(draw ? "НИЧЬЯ":"ПОБЕДИТЕЛЬ!",at:CGPoint(x:0,y:90),size:27,color:.systemYellow).zPosition=31
                 for (rank,id) in order.enumerated(){self.label("\(rank+1). \(["Красный","Синий","Зелёный","Жёлтый"][self.original(id)]): \(self.scores[id])",at:CGPoint(x:0,y:50-CGFloat(rank)*29),size:18).zPosition=31}
-                self.button("ИГРАТЬ СНОВА",at:CGPoint(x:-95,y:-95),width:170,color:.systemGreen){[weak self] in self?.controller?.replay()}
-                self.button("МЕНЮ",at:CGPoint(x:115,y:-95),width:135){[weak self] in self?.controller?.openMenu()}
+                self.postMatchButtons(y:-95)
             }
         }
     }

@@ -115,7 +115,7 @@ class ArenaScene: SKScene {
         }
         if controller.randomSession {
             resultButton("ИГРАТЬ СНОВА",-205,170,.systemGreen){[weak controller] in controller?.replay()}
-            resultButton("ДРУГАЯ ИГРА",0,170,.systemOrange){[weak controller] in
+            resultButton("ДРУГАЯ СЛУЧАЙНАЯ ИГРА",0,215,.systemOrange){[weak controller] in
                 guard let controller=controller else{return}
                 controller.show(RandomGameScene(size:CGSize(width:852,height:393),controller:controller,humans:controller.activeHumans,bots:controller.activeBots))
             }

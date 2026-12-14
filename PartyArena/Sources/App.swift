@@ -68,7 +68,7 @@ final class GameController: UIViewController {
         guard MiniGame.availableIDs.contains(game) else{return}
         activeTournament=tournament
         activeGame=game;activeHumans=humans;activeBots=bots
-        activeTrack=track ?? tournament.flatMap{$0.roundTracks[$0.round]} ?? ([2,15,28,35].contains(game) && (tournament != nil || randomSession) ? Int.random(in:0..<(game==2 ? 5:game==15 ? 15:game==28 ? 10:30)):nil)
+        activeTrack=track ?? tournament.flatMap{$0.roundTracks[$0.round]} ?? ((game==2 || [15,28,35].contains(game) && (tournament != nil || randomSession)) ? Int.random(in:0..<(game==2 ? 5:game==15 ? 15:game==28 ? 10:30)):nil)
         if let tournament=tournament,let selected=activeTrack {tournament.roundTracks[tournament.round]=selected}
         tournament?.save()
         AchievementCenter.shared.useAccessories(humans:humans)

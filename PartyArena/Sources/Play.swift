@@ -87,6 +87,7 @@ final class PlayScene: ArenaScene {
         background(); drawArena(); setupPlayers(); setupGame()
         label(MiniGame.all[game].title.uppercased(),at:CGPoint(x:0,y:166),size:23,color:.systemYellow)
         hud = label("",at:CGPoint(x:0,y:140),size:15)
+        if game==16 {hud?.isHidden=true}
         if game==1 {soccerClock=label("",at:CGPoint(x:-340,y:140),size:14,color:.systemYellow)}
         label(game==30 ? "По очереди нажимайте на зубы" : "Джойстик — двигаться • касание второй рукой — действие",at:CGPoint(x:0,y:-175),size:11,color:.lightGray)
         let pause = label("Ⅱ",at:CGPoint(x:338,y:157),size:27,name:"pause");pause.zPosition = 20

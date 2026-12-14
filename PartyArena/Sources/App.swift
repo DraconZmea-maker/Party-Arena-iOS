@@ -43,12 +43,12 @@ final class GameController: UIViewController {
         var next=0
         Timer.scheduledTimer(withTimeInterval:1.2,repeats:true){[weak self] timer in
             guard let self=self else{timer.invalidate();return}
-            if next>=95 {timer.invalidate();return}
+            if next>=94 {timer.invalidate();return}
             if next<MiniGame.availableIDs.count {let id=MiniGame.availableIDs[next];self.startGame(id,humans:1,bots:3,track:[15,28,35].contains(id) ? 0:nil)}
-            else if next<40 {self.startGame(1,humans:next-35,bots:0)}
-            else if next<50 {self.startGame(28,humans:1,bots:3,track:next-40)}
-            else if next<65 {self.startGame(15,humans:1,bots:3,track:next-50)}
-            else {self.startGame(35,humans:1,bots:3,track:next-65)}
+            else if next<39 {self.startGame(1,humans:next-34,bots:0)}
+            else if next<49 {self.startGame(28,humans:1,bots:3,track:next-39)}
+            else if next<64 {self.startGame(15,humans:1,bots:3,track:next-49)}
+            else {self.startGame(35,humans:1,bots:3,track:next-64)}
             next+=1
             UserDefaults.standard.set(next,forKey:"smokeScenesCompleted")
         }
@@ -62,6 +62,7 @@ final class GameController: UIViewController {
             if tournament==nil && track==nil {show(HorseLevelScene(size:size,controller:self,humans:humans,bots:bots))}
             else {show(HorseRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<HorseCourse.tracks.count)))}
         }
+        else if game==25 {show(ChickenScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==35 {
             if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
@@ -81,7 +82,7 @@ struct MiniGame {
     let rule: String
     let symbol: String
     // Keep old IDs for existing saved statistics and achievements.
-    static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 20 }
+    static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 20 && $0 != 18 }
     static func stableID(_ index:Int)->String {
         if index==4 {return "tap_race"}
         if index==17 {return "pinball"}
@@ -107,14 +108,14 @@ struct MiniGame {
         .init(title:"Паркур",rule:"Преодолей трассу первым",symbol:"🏃"),
         .init(title:"Падающие платформы",rule:"Останься на безопасной плитке",symbol:"🟪"),
         .init(title:"Пинг-понг",rule:"Поворачивай ракетки и забивай мяч в ворота",symbol:"◉"),
-        .init(title:"Морская битва",rule:"Стреляй из корабля и уклоняйся",symbol:"🚢"),
+        .init(title:"Морская битва (архив)",rule:"Недоступна в актуальной библиотеке",symbol:""),
         .init(title:"Гонки на лодках",rule:"Обойди буйки и финишируй",symbol:"🚤"),
         .init(title:"Пинг-понг",rule:"Отбей мяч ракеткой",symbol:"🏓"),
         .init(title:"Снежки",rule:"Попади снежком в соперника",symbol:"⛄"),
         .init(title:"Захват территории",rule:"Закрась больше клеток",symbol:"🎨"),
         .init(title:"Реакция",rule:"Нажми после сигнала первым",symbol:"⚡"),
         .init(title:"Повтори цвет",rule:"Запомни цвета за 7 секунд и нажми сетку 3×3 в том же порядке",symbol:"🧠"),
-        .init(title:"Куриная ферма",rule:"Поймай больше куриц",symbol:"🐔"),
+        .init(title:"Сбор куриц",rule:"За 60 секунд загони 31 курицу в свой загон",symbol:"🐔"),
         .init(title:"Метеоритный дождь",rule:"Избегай падающих метеоритов",symbol:"☄️"),
         .init(title:"Полицейская погоня",rule:"Лови беглецов или убегай",symbol:"🚓"),
         .init(title:"Гонки на лошадях",rule:"Перепрыгни барьеры и выиграй",symbol:"🐎"),

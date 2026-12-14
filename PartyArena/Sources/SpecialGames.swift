@@ -16,9 +16,13 @@ final class SpecialGameScene: ArenaScene {
     private var target = 0
     private var targetSeconds = 0.0
     private var loot:[Int] = []
-    private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:]
+    private var cards:[Int] = [], opened:[Int] = [], found = Set<Int>(), seen:[Int:Int] = [:], foundOwner:[Int:Int]=[:]
     private var botTurnReady=0.0
     private var cups = Array(0..<6), original = Array(0..<4)
+    private let cupColors:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemOrange,.systemPurple]
+    private var cupNodes:[SKShapeNode]=[]
+    private var revealPending=false
+    private var botChestReady=Array(repeating:0.0,count:4)
     private var cupMoves:[(Int,Int)]=[]
     private var bees = [Int](), beeFlight = [Int](), beeSpawn = 0, beeTick = 0.0
     private var botTracksCircle=[Bool](repeating:false,count:4)
@@ -26,6 +30,10 @@ final class SpecialGameScene: ArenaScene {
     private var info:SKLabelNode?
     private var clockLabel:SKLabelNode?
     private var targetRects:[CGRect] = []
+    private var targetVelocity=Array(repeating:CGVector(dx:51,dy:29),count:4)
+    private var botTargetSeen=Array(repeating:CGPoint.zero,count:4)
+    private var botTargetNext=Array(repeating:0.0,count:4)
+    private var botTargetObserve=Array(repeating:0.0,count:4)
     private var reactionMoment:[Double] = [Double](repeating:0,count:4)
     private var botStop:[Double] = [Double](repeating:0,count:4)
     private var ended = false,started=false
@@ -55,7 +63,7 @@ final class SpecialGameScene: ArenaScene {
             for id in humans..<count {botStop[id]=targetSeconds+Double.random(in:-0.85...0.85)}
             drawTime()
         }
-        if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);drawChests()}
+        if game==34 {loot=(0..<12).map{_ in [-2,0,1,2,3,5].randomElement()!}.shuffled();remaining=Set(loot.indices);for id in humans..<count {botChestReady[id]=Double.random(in:2.5...3.5)};drawChests()}
         if game==36 {cards=ArenaRules.shuffledPairs();botTurnReady=3;drawCards()}
         if game==37 {startCups()}
         if game==38 {startBees()}
@@ -147,8 +155,8 @@ final class SpecialGameScene: ArenaScene {
     }
     private func drawTargets(){
         clear("target")
-        targetRects = (0..<humans).map{targetRect($0)}
-        for id in 0..<humans {
+        targetRects = (0..<count).map{targetRect($0)}
+        for id in 0..<count {
             let rect=targetRects[id],center=CGPoint(x:rect.midX,y:rect.midY)
             let box=SKShapeNode(rectOf:rect.size,cornerRadius:16)
             box.fillColor=SKColor.players[original(id)].withAlphaComponent(0.13)
@@ -162,8 +170,8 @@ final class SpecialGameScene: ArenaScene {
     }
     private func targetRect(_ id:Int)->CGRect {
         let full=CGRect(x:-385,y:-145,width:770,height:225)
-        if humans==1{return full}
-        if humans==2{return CGRect(x:id==0 ? -385:5,y:-145,width:380,height:225)}
+        if count==1{return full}
+        if count==2{return CGRect(x:id==0 ? -385:5,y:-145,width:380,height:225)}
         let column=id%2,row=id/2
         return CGRect(x:column==0 ? -385:5,y:row==0 ? -145:-29,width:380,height:109)
     }
@@ -197,7 +205,7 @@ final class SpecialGameScene: ArenaScene {
             box.name="chest\(i)";addChild(box)
             symbol("✦",x,y,24,"chest\(i)")
         }
-        heading("Ход: \(player(turn)) • сундуков: \(remaining.count)")
+        heading("Ход: \(player(turn)) • сундуков: \(remaining.count) • " + (0..<count).map{"\(original($0)+1): \(scores[$0])"}.joined(separator:"   "))
     }
     private func chooseChest(_ id:Int){
         guard !ended,remaining.remove(id) != nil else{return}
@@ -210,14 +218,15 @@ final class SpecialGameScene: ArenaScene {
     }
     private func drawCards(){
         clear("card")
-        for i in cards.indices where !found.contains(i) {
+        for i in cards.indices {
             let x=CGFloat(i%10)*53-239,y=CGFloat(i/10)*67-66
             let card=SKShapeNode(rectOf:CGSize(width:46,height:57),cornerRadius:6)
-            card.fillColor=opened.contains(i) ? .systemYellow:.systemIndigo
-            card.strokeColor = .white;card.position=CGPoint(x:x,y:y);card.name="card\(i)";addChild(card)
-            if opened.contains(i) {
-                let picture=ArenaArt.pairPicture(cards[i]);picture.position=CGPoint(x:x,y:y)
-                picture.name="card\(i)";picture.zPosition=5;addChild(picture)
+            card.fillColor=found.contains(i) ? SKColor.players[original(foundOwner[i] ?? 0)].withAlphaComponent(0.65):opened.contains(i) ? .systemYellow:.systemIndigo
+            card.strokeColor = .white;card.position=CGPoint(x:x,y:y);card.name=found.contains(i) ? "foundCard":"card\(i)";addChild(card)
+            if opened.contains(i) || found.contains(i) {
+                let number=symbol("\(cards[i]+1)",x,y-9,26,"card\(i)")
+                number.fontColor = .black;number.zPosition=5
+                if found.contains(i){number.name="foundCard"}
             }
         }
         heading("Ход: \(player(turn)) • пар: \(found.count/2)/15")
@@ -237,6 +246,7 @@ final class SpecialGameScene: ArenaScene {
                 let matched=self.cards[first]==self.cards[second]
                 if matched {
                     self.scores[self.turn]+=1;self.found.insert(first);self.found.insert(second)
+                    self.foundOwner[first]=self.turn;self.foundOwner[second]=self.turn
                     if self.turn<self.humans {AchievementCenter.shared.increment("pairsStreak")}
                 } else if self.turn<self.humans {
                     UserDefaults.standard.set(0,forKey:"achievement.pairsStreak")
@@ -264,14 +274,14 @@ final class SpecialGameScene: ArenaScene {
         for id in humans..<count {botTracksCircle[id]=Double.random(in:0...1)<chance}
     }
     private func drawCups(){
-        clear("cup")
+        clear("cup");cupNodes.removeAll()
         for position in 0..<6 {
             let identity=cups[position]
             let disk=SKShapeNode(circleOfRadius:31)
-            disk.fillColor=phase==0 && identity<count ? SKColor.players[original(identity)]:.systemIndigo
+            disk.fillColor=phase==0 || phase==3 ? cupColors[identity]:.systemIndigo
             disk.strokeColor = .white;disk.lineWidth=3
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
-            disk.name="cup\(position)";addChild(disk)
+            disk.name="cup\(identity)";addChild(disk);cupNodes.append(disk)
         }
         heading(phase==0 ? "Запомни свой цветной круг" : phase==1 ? "Следи за перемешиванием" : "Выбери положение своего круга")
     }
@@ -286,7 +296,7 @@ final class SpecialGameScene: ArenaScene {
             phase=2;submitted=Array(repeating:false,count:4);drawCups();return
         }
         let (a,b)=cupMoves[move]
-        let first=childNode(withName:"cup\(a)"),second=childNode(withName:"cup\(b)")
+        let first=cupNodes[cups[a]],second=cupNodes[cups[b]]
         let p=CGPoint(x:CGFloat(a)*83-208,y:0),q=CGPoint(x:CGFloat(b)*83-208,y:0)
         let duration=max(0.19,0.48-Double(round)*0.055)
         let top=CGPoint(x:(p.x+q.x)/2,y:48),bottom=CGPoint(x:(p.x+q.x)/2,y:-48)
@@ -294,15 +304,23 @@ final class SpecialGameScene: ArenaScene {
         second?.run(.sequence([.move(to:bottom,duration:duration/2),.move(to:p,duration:duration/2)]))
         run(.sequence([.wait(forDuration:duration),.run{[weak self] in
             guard let self=self else{return}
-            self.cups.swapAt(a,b);self.drawCups();self.animateCupSwap(move+1)
+            self.cups.swapAt(a,b);self.animateCupSwap(move+1)
         }]))
     }
     private func chooseCup(_ pos:Int){
         guard !ended,!submitted[turn] else{return}
         answers[turn]=pos;submitted[turn]=true
-        if submitted.prefix(count).allSatisfy({$0}) {scoreCups()} else {advanceTurn();heading("Выбор сохранён • ход: \(player(turn))")}
+        if ArenaRules.cupsReadyToReveal(submitted,count:count) {scoreCups()} else {advanceTurn();heading("Выбор сохранён • ход: \(player(turn))")}
     }
     private func scoreCups(){
+        guard !revealPending else{return}
+        revealPending=true;phase=3
+        for identity in 0..<6 {cupNodes[identity].run(.sequence([.scaleX(to:0.08,duration:0.18),.run{[weak self] in self?.cupNodes[identity].fillColor=self?.cupColors[identity] ?? .white},.scaleX(to:1,duration:0.18)]))}
+        run(.sequence([.wait(forDuration:0.8),.run{[weak self] in self?.resolveCups()}]))
+    }
+    private func resolveCups(){
+        guard !ended else{return}
+        revealPending=false
         for id in 0..<count {
             if answers[id]>=0 && cups[answers[id]]==original[id] {
                 scores[id]+=1
@@ -373,7 +391,7 @@ final class SpecialGameScene: ArenaScene {
             else if game==30,let id=Int(name.dropFirst(5)),name.hasPrefix("tooth"),turn<humans {chooseTooth(id)}
             else if game==34,let id=Int(name.dropFirst(5)),name.hasPrefix("chest"),turn<humans {chooseChest(id)}
             else if game==36,let id=Int(name.dropFirst(4)),name.hasPrefix("card"),turn<humans {flip(id)}
-            else if game==37 && phase==2,let id=Int(name.dropFirst(3)),name.hasPrefix("cup"),turn<humans {chooseCup(id)}
+            else if game==37 && phase==2,let id=Int(name.dropFirst(3)),name.hasPrefix("cup"),turn<humans,let position=cups.firstIndex(of:id) {chooseCup(position)}
             else if game==38 && phase==1,let id=Int(name.dropFirst(4)),name.hasPrefix("hive"),turn<humans {beeAnswer(id)}
         }
     }
@@ -393,6 +411,25 @@ final class SpecialGameScene: ArenaScene {
         if game==32 {
             clockLabel?.text=String(format:"%.1f с",max(0,30-elapsed))
             info?.text=(0..<count).map{"\(player($0)): \(scores[$0])"}.joined(separator:"   ")
+            for id in 0..<count {
+                guard let target=childNode(withName:"target\(id)") else{continue}
+                let rect=targetRects[id].insetBy(dx:35,dy:33)
+                var next=CGPoint(x:target.position.x+targetVelocity[id].dx*CGFloat(dt),y:target.position.y+targetVelocity[id].dy*CGFloat(dt))
+                if next.x<rect.minX || next.x>rect.maxX {targetVelocity[id].dx *= -1;next.x=max(rect.minX,min(rect.maxX,next.x))}
+                if next.y<rect.minY || next.y>rect.maxY {targetVelocity[id].dy *= -1;next.y=max(rect.minY,min(rect.maxY,next.y))}
+                target.position=next
+                if id>=humans && elapsed>=botTargetObserve[id] {
+                    botTargetSeen[id]=next
+                    botTargetObserve[id]=elapsed+Double.random(in:0.15...0.42)
+                }
+                if id>=humans && elapsed>=botTargetNext[id] {
+                    botTargetNext[id]=elapsed+Double.random(in:0.55...1.25)
+                    if hypot(next.x-botTargetSeen[id].x,next.y-botTargetSeen[id].y)<23 {
+                        scores[id]+=1;target.removeFromParent();spawnTarget(id)
+                        childNode(withName:"targetScore\(id)").flatMap{$0 as? SKLabelNode}?.text="\(player(id)): \(scores[id])"
+                    }
+                }
+            }
         }
         if game==32 && elapsed>=30 {finish();return}
         if (game==31 || game==23) && elapsed>signal+3 {
@@ -440,9 +477,8 @@ final class SpecialGameScene: ArenaScene {
             botTick=0
             for id in humans..<count {
                 if game==30 && turn==id && phase==0 && elapsed>=botTurnReady,let pick=remaining.randomElement(){chooseTooth(pick)}
-                if game==32 && Int(elapsed*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) != Int((elapsed-dt)*Double([1.2,1.8,2.4][Store.shared.difficulty%3])) {scores[id]+=1}
                 if game==33 && !submitted[id] && elapsed>=botStop[id] {stopTimer(id)}
-                if game==34 && turn==id,let pick=remaining.randomElement(){chooseChest(pick)}
+                if game==34 && turn==id && elapsed>=botChestReady[id],let pick=remaining.randomElement(){chooseChest(pick);botChestReady[id]=elapsed+Double.random(in:2.5...3.5)}
                 if game==36 && turn==id && opened.isEmpty && elapsed>=botTurnReady {
                     botTurnReady=elapsed+3
                     let pool=cards.indices.filter{!found.contains($0)}

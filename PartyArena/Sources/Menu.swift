@@ -91,7 +91,7 @@ class ArenaScene: SKScene {
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.7 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.8 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
@@ -217,7 +217,7 @@ final class RulesScene: ArenaScene {
     override func didMove(to view:SKView){draw()}
     private func draw(){
         removeAllChildren();buttons.removeAll();background()
-        label("ПРАВИЛА 37 ИГР",at:CGPoint(x:0,y:155),size:29,color:.systemYellow)
+        label("ПРАВИЛА 36 ИГР",at:CGPoint(x:0,y:155),size:29,color:.systemYellow)
         button("←",at:CGPoint(x:-340,y:155),width:48){[weak self] in
             guard let self=self else{return}
             if self.selected != nil {self.selected=nil;self.draw()} else {self.controller?.openMenu()}

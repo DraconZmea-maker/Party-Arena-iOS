@@ -84,98 +84,68 @@ enum ArenaArt {
         }
         return root
     }
+    // A separate vector vignette for every active mini-game. These are also used in
+    // tournament selection, rules, statistics and match results.
     static func cover(_ index:Int,size:CGSize)->SKNode {
-        let root=SKNode(),hue=CGFloat((index*17)%39)/39
-        let base=SKColor(hue:hue,saturation:0.72,brightness:0.48,alpha:1)
-        let card=SKShapeNode(rectOf:size,cornerRadius:14)
-        card.fillColor=base;card.strokeColor = .white;card.lineWidth=3;root.addChild(card)
-        for i in 0..<5 {
-            let ray=SKShapeNode(rectOf:CGSize(width:10,height:size.height*1.7))
-            ray.fillColor = .white.withAlphaComponent(0.07);ray.strokeColor = .clear
-            ray.zRotation=CGFloat(i)*0.65;root.addChild(ray)
+        let symbols=[
+            "shield.lefthalf.filled","soccerball","car.side.fill","figure.wrestling",
+            "car.top.door.front.left.open.fill","figure.walk","snowflake","flame.fill",
+            "bolt.horizontal.fill","basketball.fill","airplane","fish.fill",
+            "square.grid.3x3.fill","circle.hexagongrid.fill","scope","figure.run",
+            "square.grid.3x3.square","circle.dotted.circle.fill","water.waves",
+            "car.2.fill","gamecontroller.fill","snowflake.circle.fill",
+            "flag.checkered","clock.arrow.circlepath","square.stack.3d.up.fill",
+            "bird.fill","meteor.fill","person.crop.rectangle.stack.fill",
+            "figure.equestrian.sports","shield.fill","hand.point.up.left.fill",
+            "bolt.fill","target","timer","shippingbox.fill","arrow.up.arrow.down.circle.fill",
+            "rectangle.on.rectangle.angled","circle.grid.2x2.fill","honeycomb.fill"
+        ]
+        let details=[
+            "scope","circle.fill","flag.checkered","hand.raised.fill",
+            "bolt.fill","apple.logo","flame.fill","bolt.fill",
+            "waveform.path","circle.fill","sparkles","drop.fill",
+            "arrow.triangle.turn.up.right.diamond.fill","sparkle","arrow.up.right",
+            "square.stack.3d.up.fill","arrow.down.fill","circle.fill","waveform",
+            "flag.fill","circle.grid.2x2.fill","scope","arrow.up.right",
+            "timer","square.on.square","leaf.fill","flame.fill","person.fill",
+            "figure.run","bolt.fill","hand.tap.fill","circle.fill",
+            "scope","clock","sparkles","arrow.up.and.down","number","arrow.2.circlepath","leaf.fill"
+        ]
+        let backgrounds:[SKColor]=[.systemIndigo,.systemGreen,.systemOrange,.systemRed,.systemYellow,.systemMint,.systemCyan,.systemPink,.systemPurple,.systemBrown,.systemBlue,.systemTeal]
+        let root=SKNode(),tint=backgrounds[index%backgrounds.count]
+        let card=SKShapeNode(rectOf:size,cornerRadius:13)
+        card.fillColor=tint.withAlphaComponent(0.84);card.strokeColor = .white;card.lineWidth=2.5
+        root.addChild(card)
+        let glimmer=SKShapeNode(ellipseOf:CGSize(width:size.width*0.76,height:size.height*0.94))
+        glimmer.position=CGPoint(x:size.width*0.24,y:size.height*0.16)
+        glimmer.fillColor = .white.withAlphaComponent(0.13)
+        glimmer.strokeColor = .clear;root.addChild(glimmer)
+        let ground=SKShapeNode(rectOf:CGSize(width:size.width*0.78,height:3),cornerRadius:2)
+        ground.position.y = -size.height*0.28;ground.fillColor = .white.withAlphaComponent(0.4)
+        ground.strokeColor = .clear;root.addChild(ground)
+        for dot in 0..<3 {
+            let star=SKShapeNode(circleOfRadius:CGFloat(dot+1)*1.3)
+            star.position=CGPoint(x:CGFloat(dot-1)*size.width*0.3,y:size.height*0.29-CGFloat(dot%2)*8)
+            star.fillColor = .white.withAlphaComponent(0.72);star.strokeColor = .clear
+            root.addChild(star)
         }
-        let prop:SKShapeNode
-        switch index {
-        case 5:
-            let path=CGMutablePath();path.move(to:CGPoint(x:-28,y:-13))
-            path.addCurve(to:CGPoint(x:23,y:7),control1:CGPoint(x:28,y:-32),control2:CGPoint(x:-20,y:25))
-            prop=SKShapeNode(path:path);prop.strokeColor = .systemGreen;prop.lineWidth=15
-            let head=SKShapeNode(ellipseOf:CGSize(width:23,height:18));head.fillColor = .systemGreen
-            head.strokeColor = .white;head.position=CGPoint(x:23,y:7);prop.addChild(head)
-            let eye=SKShapeNode(circleOfRadius:3);eye.fillColor = .white;eye.strokeColor = .black
-            eye.position=CGPoint(x:28,y:12);prop.addChild(eye)
-            let apple=SKShapeNode(circleOfRadius:8);apple.fillColor = .systemRed;apple.strokeColor = .white
-            apple.position=CGPoint(x:-29,y:18);prop.addChild(apple)
-        case 7:
-            prop=SKShapeNode(rectOf:CGSize(width:25,height:38),cornerRadius:5)
-            prop.fillColor = .systemRed;prop.strokeColor = .white;prop.lineWidth=3
-            let fuse=SKShapeNode(rectOf:CGSize(width:4,height:13));fuse.fillColor = .brown
-            fuse.position.y=24;prop.addChild(fuse)
-            let spark=SKShapeNode(circleOfRadius:6);spark.fillColor = .yellow;spark.strokeColor = .orange
-            spark.position=CGPoint(x:1,y:32);prop.addChild(spark)
-        case 12:
-            prop=SKShapeNode(rectOf:CGSize(width:55,height:45),cornerRadius:3)
-            prop.fillColor = .clear;prop.strokeColor = .white;prop.lineWidth=3
-            for p in [CGPoint(x:-12,y:9),CGPoint(x:7,y:-5),CGPoint(x:18,y:14)] {
-                let wall=SKShapeNode(rectOf:CGSize(width:25,height:5),cornerRadius:2)
-                wall.fillColor = .cyan;wall.strokeColor = .white;wall.position=p;prop.addChild(wall)
-            }
-            let explorer=SKShapeNode(circleOfRadius:6);explorer.fillColor = .systemYellow
-            explorer.position=CGPoint(x:-19,y:-12);prop.addChild(explorer)
-        case 0,2,4,19,27,28:
-            prop=SKShapeNode(rectOf:CGSize(width:45,height:24),cornerRadius:7)
-            prop.fillColor=SKColor.players[index%4]
-            for x in [-17.0,17.0] {for y in [-15.0,15.0] {
-                let wheel=SKShapeNode(circleOfRadius:5);wheel.fillColor = .black;wheel.strokeColor = .white
-                wheel.position=CGPoint(x:x,y:y);prop.addChild(wheel)
-            }}
-        case 17:
-            prop=SKShapeNode(circleOfRadius:8);prop.fillColor = .white;prop.strokeColor = .cyan;prop.lineWidth=2
-            for sign in [-1.0,1.0] {
-                let hinge=SKShapeNode(circleOfRadius:5);hinge.position=CGPoint(x:CGFloat(sign)*32,y:-5)
-                hinge.fillColor = .white;hinge.strokeColor = sign<0 ? .systemRed:.systemBlue;hinge.lineWidth=2;prop.addChild(hinge)
-                let blade=SKShapeNode(rectOf:CGSize(width:32,height:8),cornerRadius:4)
-                blade.position=CGPoint(x:CGFloat(sign)*18,y:8);blade.zRotation=CGFloat(sign)*0.6
-                blade.fillColor = .white;blade.strokeColor = sign<0 ? .systemRed:.systemBlue;blade.lineWidth=2;prop.addChild(blade)
-            }
-        case 1,9,20,23,31,32:
-            prop=SKShapeNode(circleOfRadius:22);prop.fillColor = .white;prop.strokeColor = .systemYellow;prop.lineWidth=5
-            let spot=SKShapeNode(circleOfRadius:8);spot.fillColor=SKColor.players[index%4];spot.strokeColor = .clear;prop.addChild(spot)
-        case 10,26:
-            let path=CGMutablePath();path.move(to:CGPoint(x:25,y:0));path.addLine(to:CGPoint(x:-18,y:20));path.addLine(to:CGPoint(x:-12,y:0));path.addLine(to:CGPoint(x:-18,y:-20));path.closeSubpath()
-            prop=SKShapeNode(path:path);prop.fillColor = .cyan;prop.strokeColor = .white;prop.lineWidth=2
-        case 13,34,36:
-            prop=SKShapeNode(circleOfRadius:22);prop.fillColor = .systemYellow;prop.strokeColor = .orange;prop.lineWidth=4
-            let shine=SKShapeNode(circleOfRadius:5);shine.position=CGPoint(x:-7,y:8)
-            shine.fillColor = .white;shine.strokeColor = .clear;prop.addChild(shine)
-        case 30:
-            prop=SKShapeNode(ellipseOf:CGSize(width:69,height:40));prop.fillColor = .systemGreen;prop.strokeColor = .white;prop.lineWidth=3
-            let jaw=SKShapeNode(ellipseOf:CGSize(width:52,height:19));jaw.fillColor = .systemRed;jaw.strokeColor = .white
-            jaw.position.y = -7;prop.addChild(jaw)
-            for x in [-13.0,13.0] {
-                let eye=SKShapeNode(circleOfRadius:6);eye.fillColor = .white;eye.strokeColor = .black
-                eye.position=CGPoint(x:x,y:14);prop.addChild(eye)
-            }
-        case 35:
-            prop=SKShapeNode(rectOf:CGSize(width:58,height:42),cornerRadius:4)
-            prop.fillColor = .clear;prop.strokeColor = .cyan;prop.lineWidth=3
-            for y in [-18.0,18.0] {
-                let platform=SKShapeNode(rectOf:CGSize(width:54,height:5),cornerRadius:2)
-                platform.fillColor = .systemPurple;platform.strokeColor = .white
-                platform.position.y=y;prop.addChild(platform)
-            }
-            let traveler=SKShapeNode(circleOfRadius:8);traveler.fillColor = .systemYellow
-            traveler.strokeColor = .white;traveler.position=CGPoint(x:0,y:-7);prop.addChild(traveler)
-        case 8,14,21,29:
-            prop=SKShapeNode(rectOf:CGSize(width:8,height:65),cornerRadius:3);prop.fillColor = .systemRed
-            prop.strokeColor = .yellow;prop.lineWidth=3;prop.zRotation = .pi/4
-        default:
-            prop=SKShapeNode(circleOfRadius:22);prop.fillColor=SKColor.players[index%4]
-            prop.strokeColor = .white;prop.lineWidth=3
-            let eye=SKShapeNode(circleOfRadius:5);eye.fillColor = .white;eye.strokeColor = .clear
-            eye.position=CGPoint(x:7,y:7);prop.addChild(eye)
+        func addGlyph(_ name:String,at position:CGPoint,scale:CGFloat,color:SKColor){
+            guard let source=UIImage(systemName:name)?.withTintColor(color,renderingMode:.alwaysOriginal) else{return}
+            let icon=SKSpriteNode(texture:SKTexture(image:source))
+            let ratio=max(source.size.width,source.size.height)
+            icon.size=CGSize(width:source.size.width/ratio*scale,height:source.size.height/ratio*scale)
+            icon.position=position;icon.zPosition=3;root.addChild(icon)
         }
-        prop.position.y=7;root.addChild(prop)
+        addGlyph(symbols[index],at:CGPoint(x:-size.width*0.07,y:6),scale:min(size.height*0.59,53),color:.white)
+        addGlyph(details[index],at:CGPoint(x:size.width*0.25,y:size.height*0.17),
+                 scale:min(size.height*0.27,24),color:.systemYellow)
+        let plate=SKShapeNode(rectOf:CGSize(width:37,height:12),cornerRadius:5)
+        plate.position=CGPoint(x:-size.width*0.32,y:-size.height*0.26)
+        plate.fillColor = .black.withAlphaComponent(0.35);plate.strokeColor = .white.withAlphaComponent(0.6)
+        root.addChild(plate)
+        let number=SKLabelNode(text:String(format:"%02d",index+1))
+        number.fontName="AvenirNext-Heavy";number.fontSize=9;number.fontColor = .white
+        number.position=plate.position;number.position.y-=3;number.zPosition=4;root.addChild(number)
         return root
     }
     static func avatar(_ id: Int, mode: Int) -> SKNode {

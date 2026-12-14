@@ -6,12 +6,12 @@ struct HorseCourse {
     static let names=["Зелёное поле","Лесная трасса","Ипподром","Пустыня","Снежная местность"]
     static let tracks:[HorseCourse]=(0..<10).map(makeTrack)
     private static func makeTrack(_ index:Int)->HorseCourse {
-        let stage=index%2,theme=index/2,count=4+index%2+index/6
+        let stage=index%2,theme=index/2,count=2+(index%3==2 ? 1:0)
         var points:[CGFloat]=[],heights:[CGFloat]=[]
         for i in 0..<count {
-            let spacing=CGFloat(stage==0 ? 119:93)
-            points.append(-210+CGFloat(i)*spacing+CGFloat((i+theme)%3)*5)
-            heights.append(CGFloat(22+(i+theme+stage)%3*5))
+            let spacing=CGFloat(175+stage*12+theme*3)
+            points.append(-150+CGFloat(i)*spacing+CGFloat((i+theme)%3)*4)
+            heights.append(CGFloat(19+(i+theme+stage)%3*4))
         }
         return HorseCourse(theme:theme,obstacles:points,height:heights,speed:CGFloat(111+theme*3+stage*4))
     }
@@ -121,7 +121,9 @@ final class HorseRaceScene:ArenaScene {
             if id>=humans && jump[id]<=0 {
                 if let next=course.obstacles.first(where:{$0>progress[id]-6}) {
                     let gap=next-progress[id]
-                    if gap<speed*0.48 && gap>speed*0.35 && Double.random(in:0...1)>0.045 {leap(id)}
+                    // The jump lasts 0.86 s; crossing at ~0.40 s gives maximum clearance.
+                    // Each bot may miss occasionally, but it can retry from the start.
+                    if gap<=speed*0.41 && gap>0 && cooldown[id]<=0 {leap(id)}
                 }
             }
             progress[id]+=speed*CGFloat(dt)

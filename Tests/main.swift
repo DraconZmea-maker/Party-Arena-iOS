@@ -58,10 +58,10 @@ for _ in 0..<100 {
     let cards=ArenaRules.shuffledPairs()
     precondition(cards.count==30 && (0..<15).allSatisfy{value in cards.filter{$0==value}.count==2})
     for rounds in [3,5,7,10] {
-        let available=(0..<39).filter{$0 != 9 && $0 != 20}
-        precondition(available.count==37)
+        let available=(0..<39).filter{$0 != 9 && $0 != 20 && $0 != 18}
+        precondition(available.count==36)
         let selection=ArenaRules.tournamentGames(rounds,from:available)
-        precondition(!selection.contains(9) && !selection.contains(20))
+        precondition(!selection.contains(9) && !selection.contains(20) && !selection.contains(18))
         precondition(selection.count==rounds && Set(selection).count==rounds)
     }
     checks+=1
@@ -101,12 +101,19 @@ for marked in 2...4 {
     for _ in 0..<100 {
         var cups=Array(0..<6)
         let moves=ArenaRules.cupSwaps(marked:marked,steps:8)
+        let immutableColors=Array(0..<6).map{"color:\($0)"}
         for (a,b) in moves {cups.swapAt(a,b)}
         precondition(Set(cups).count==6)
         for identity in 0..<marked {
             let ending=cups.firstIndex(of:identity)!
-            precondition(ending != identity && cups[ending]==identity)
+            precondition(ending != identity && cups[ending]==identity && immutableColors[cups[ending]]=="color:\(identity)")
         }
+        var answers=Array(repeating:false,count:marked)
+        for index in answers.indices {
+            precondition(!ArenaRules.cupsReadyToReveal(answers,count:marked))
+            answers[index]=true
+        }
+        precondition(ArenaRules.cupsReadyToReveal(answers,count:marked))
         checks+=1
     }
 }

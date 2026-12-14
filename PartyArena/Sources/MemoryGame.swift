@@ -12,7 +12,7 @@ final class MemoryGameScene: ArenaScene {
     private var round=1,phase=0
     private var elapsed=0.0,last=0.0,phaseEnd=0.0,botReady=0.0
     private var ended=false,started=false
-    private let palette:[SKColor]=[.systemRed,.systemBlue,.systemGreen,.systemYellow,.systemPurple,.systemOrange,.cyan,.systemPink,.brown]
+    private let palette:[SKColor]=[SKColor(red:244/255,green:67/255,blue:54/255,alpha:1), SKColor(red:33/255,green:150/255,blue:243/255,alpha:1), SKColor(red:76/255,green:175/255,blue:80/255,alpha:1), SKColor(red:255/255,green:235/255,blue:59/255,alpha:1), SKColor(red:255/255,green:152/255,blue:0,alpha:1), SKColor(red:156/255,green:39/255,blue:176/255,alpha:1), SKColor(red:0,green:188/255,blue:212/255,alpha:1), SKColor(red:233/255,green:30/255,blue:99/255,alpha:1), SKColor(red:121/255,green:85/255,blue:72/255,alpha:1)]
     private var status:SKLabelNode?
     init(size:CGSize,controller:GameController,humans:Int,bots:Int,tournament:Tournament?){
         self.humans=humans;self.bots=bots;self.tournament=tournament

@@ -101,6 +101,10 @@ enum ArenaRules {
         }
         return moves
     }
+    static func cupsReadyToReveal(_ answered:[Bool],count:Int)->Bool {
+        guard (1...4).contains(count),answered.count>=count else{return false}
+        return answered.prefix(count).allSatisfy{$0}
+    }
 }
 
 enum RaceCollision {

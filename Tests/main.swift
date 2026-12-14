@@ -4,6 +4,16 @@ import CoreGraphics
 var checks=0
 precondition(ArenaRules.victoryDelay==3)
 checks+=1
+precondition(ArcheryPhysics.points(ArcheryPhysics.targetY)==100)
+precondition(ArcheryPhysics.points(ArcheryPhysics.targetY+25)==50)
+precondition(ArcheryPhysics.points(ArcheryPhysics.targetY+45)==25)
+precondition(ArcheryPhysics.points(nil)==0)
+precondition(ArcheryPhysics.markerX>ArcheryPhysics.targetX)
+for power in 0...100 {
+    let first=ArcheryPhysics.impactHeight(power:power,angle:0.27)
+    precondition(first==ArcheryPhysics.impactHeight(power:power,angle:0.27))
+    checks+=1
+}
 precondition((0..<4).map(ArenaRules.soccerTeam)==[0,1,1,0])
 precondition(ArenaRules.scorelessDraw([0,0,0,0],living:4,timedOut:true))
 precondition(!ArenaRules.scorelessDraw([0,0],living:1,timedOut:true))
@@ -58,10 +68,10 @@ for _ in 0..<100 {
     let cards=ArenaRules.shuffledPairs()
     precondition(cards.count==30 && (0..<15).allSatisfy{value in cards.filter{$0==value}.count==2})
     for rounds in [3,5,7,10] {
-        let available=(0..<39).filter{$0 != 9 && $0 != 20 && $0 != 18}
-        precondition(available.count==36)
+        let available=(0..<39).filter{$0 != 9 && $0 != 18 && $0 != 19 && $0 != 20}
+        precondition(available.count==35)
         let selection=ArenaRules.tournamentGames(rounds,from:available)
-        precondition(!selection.contains(9) && !selection.contains(20) && !selection.contains(18))
+        precondition(!selection.contains(9) && !selection.contains(18) && !selection.contains(19) && !selection.contains(20))
         precondition(selection.count==rounds && Set(selection).count==rounds)
     }
     checks+=1

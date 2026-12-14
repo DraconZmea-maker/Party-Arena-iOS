@@ -26,6 +26,7 @@ final class CourseScene: ArenaScene {
     private var elapsed=0.0,last=0.0
     private var hud:SKLabelNode?
     private var racePoints:[CGPoint]=[]
+    private var finishPoint=CGPoint.zero,finishDirection=CGVector(dx:1,dy:0)
     private var done=false,started=false
     private var activeSticks:[ObjectIdentifier:Int]=[:]
     private var blockedTime:[Double]=[],reverseTime:[Double]=[]
@@ -92,9 +93,17 @@ final class CourseScene: ArenaScene {
         let stripe=SKShapeNode(path:path)
         stripe.strokeColor = .white.withAlphaComponent(0.65);stripe.lineWidth=2
         stripe.zPosition=0;addChild(stripe)
+        let before=racePoints.last!,after=racePoints[1],center=racePoints[0]
+        let dx=after.x-before.x,dy=after.y-before.y,mag=max(1,hypot(dx,dy))
+        finishDirection=CGVector(dx:dx/mag,dy:dy/mag)
+        // The quadratic track passes near this point, not exactly through its control point.
+        finishPoint=CGPoint(x:(before.x+6*center.x+after.x)/8,y:(before.y+6*center.y+after.y)/8)
         for row in 0..<8 {for col in 0..<2 {
-            let tile=SKShapeNode(rectOf:CGSize(width:6,height:8))
-            tile.position=CGPoint(x:-215+CGFloat(col)*6,y:-99+CGFloat(row)*8)
+            let lateral=(CGFloat(row)-3.5)*7.5,forward=(CGFloat(col)-0.5)*7
+            let tile=SKShapeNode(rectOf:CGSize(width:7,height:7.5))
+            tile.position=CGPoint(x:finishPoint.x-finishDirection.dy*lateral+finishDirection.dx*forward,
+                                  y:finishPoint.y+finishDirection.dx*lateral+finishDirection.dy*forward)
+            tile.zRotation=atan2(finishDirection.dy,finishDirection.dx)
             tile.fillColor=(row+col)%2==0 ? .white:.black;tile.strokeColor = .clear
             tile.zPosition=2;addChild(tile)
         }}
@@ -248,12 +257,18 @@ final class CourseScene: ArenaScene {
         cars[id].position.x+=velocity[id].dx*CGFloat(dt)
         cars[id].position.y+=velocity[id].dy*CGFloat(dt)
         cars[id].zRotation=atan2(velocity[id].dy,velocity[id].dx)
-        if distance(cars[id].position,goal)<36 {
-            nextGate[id]=(nextGate[id]+1)%racePoints.count
-            if nextGate[id]==1 {
-                laps[id]+=1
+        if nextGate[id]==0 {
+            let oldProjection=(p.x-finishPoint.x)*finishDirection.dx+(p.y-finishPoint.y)*finishDirection.dy
+            let newPosition=cars[id].position
+            let newProjection=(newPosition.x-finishPoint.x)*finishDirection.dx+(newPosition.y-finishPoint.y)*finishDirection.dy
+            let lateral=abs(-(newPosition.x-finishPoint.x)*finishDirection.dy+(newPosition.y-finishPoint.y)*finishDirection.dx)
+            if oldProjection<0 && newProjection>=0 && lateral<31 && !offTrack &&
+                velocity[id].dx*finishDirection.dx+velocity[id].dy*finishDirection.dy>0 {
+                nextGate[id]=1;laps[id]+=1
                 if laps[id]>=3 {finished[id]=true;end(winner:id)}
             }
+        } else if distance(cars[id].position,goal)<36 && !offTrack {
+            nextGate[id]=(nextGate[id]+1)%racePoints.count
         }
     }
     private func resolveCarContacts(){
@@ -319,7 +334,7 @@ final class CourseScene: ArenaScene {
             panel.fillColor = .black;panel.strokeColor = .systemYellow;panel.zPosition=20;addChild(panel)
             let title=label("🏆 ПОБЕДИЛ \(order[0]+1)-Й ИГРОК",at:CGPoint(x:0,y:53),size:25)
             title.zPosition=21
-            button("МЕНЮ",at:CGPoint(x:0,y:-55),width:170){[weak self] in self?.controller?.openMenu()}
+            postMatchButtons(y:-55)
             children.last?.zPosition=21
         }
     }

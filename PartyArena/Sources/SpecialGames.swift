@@ -68,7 +68,11 @@ final class SpecialGameScene: ArenaScene {
         if game==36 {cards=ArenaRules.shuffledPairs();botTurnReady=3;drawCards()}
         if game==37 {startCups()}
         if game==38 {startBees()}
-        beginCountdown {[weak self] in self?.started=true}
+        beginCountdown {[weak self] in
+            guard let self=self else{return}
+            self.started=true
+            if self.game==37 {self.run(.sequence([.wait(forDuration:1.6),.run{[weak self] in self?.flipCups()}]))}
+        }
     }
     private func heading(_ message:String){info?.text=message}
     private func player(_ id:Int)->String{["Красный","Синий","Зелёный","Жёлтый"][original(id)]+(id>=humans ? " бот":" игрок")}
@@ -269,7 +273,7 @@ final class SpecialGameScene: ArenaScene {
         cups=Array(0..<6);original=Array(0..<count)
         refreshCircleTracking()
         drawCups()
-        run(.sequence([.wait(forDuration:1.6),.run{[weak self] in self?.phase=1;self?.shuffleCups()}]))
+        // The initial reveal stays visible through the common countdown.
     }
     private func refreshCircleTracking(){
         let chance=[0.42,0.7,0.9][Store.shared.difficulty%3]
@@ -280,22 +284,31 @@ final class SpecialGameScene: ArenaScene {
         for position in 0..<6 {
             let identity=cups[position]
             let disk=SKShapeNode(circleOfRadius:31)
-            disk.fillColor=phase==0 || phase==3 ? cupColors[identity]:.systemIndigo
+            disk.fillColor=phase==0 || phase==4 || phase==5 ? cupColors[identity]:.systemIndigo
             disk.strokeColor = .white;disk.lineWidth=3
             disk.position=CGPoint(x:CGFloat(position)*83-208,y:0)
             disk.name="cup\(identity)";addChild(disk);cupNodes[identity]=disk
         }
-        heading(phase==0 ? "Запомни свой цветной круг" : phase==1 ? "Следи за перемешиванием" : "Выбери положение своего круга")
+        heading(phase==0 ? "Запомни все цвета" : phase==1 ? "Круги переворачиваются" : phase==2 ? "Следи за кругами" : "ВЫБИРАЕТ \(player(turn)) • \(submitted.prefix(count).filter{$0}.count)/\(count)")
+    }
+    private func flipCups(){
+        guard game==37 && phase==0 && started else{return}
+        phase=1
+        for identity in 0..<6 {
+            guard let node=cupNodes[identity] else{continue}
+            node.run(.sequence([.scaleX(to:0.05,duration:0.22),.run{node.fillColor = .systemIndigo},.scaleX(to:1,duration:0.22)]))
+        }
+        run(.sequence([.wait(forDuration:0.46),.run{[weak self] in self?.phase=2;self?.shuffleCups()}]))
     }
     private func shuffleCups(){
-        guard game==37 && phase==1 else{return}
+        guard game==37 && phase==2 else{return}
         cupMoves=ArenaRules.cupSwaps(marked:count,steps:5+round*3)
         animateCupSwap(0)
     }
     private func animateCupSwap(_ move:Int){
-        guard phase==1 else{return}
+        guard phase==2 else{return}
         if move==cupMoves.count {
-            phase=2;submitted=Array(repeating:false,count:4);drawCups();return
+            phase=3;submitted=Array(repeating:false,count:4);drawCups();botTurnReady=elapsed+3;return
         }
         let (a,b)=cupMoves[move]
         let first=cupNodes[cups[a]],second=cupNodes[cups[b]]
@@ -312,17 +325,17 @@ final class SpecialGameScene: ArenaScene {
     private func chooseCup(_ pos:Int){
         guard !ended,!submitted[turn] else{return}
         answers[turn]=pos;submitted[turn]=true
-        if ArenaRules.cupsReadyToReveal(submitted,count:count) {scoreCups()} else {advanceTurn();heading("Выбор сохранён • ход: \(player(turn))")}
+        if ArenaRules.cupsReadyToReveal(submitted,count:count) {scoreCups()} else {advanceTurn();botTurnReady=elapsed+3;heading("ВЫБИРАЕТ \(player(turn)) • \(submitted.prefix(count).filter{$0}.count)/\(count)")}
     }
     private func scoreCups(){
         guard !revealPending else{return}
-        revealPending=true;phase=3
+        revealPending=true;phase=4
         for identity in 0..<6 {
             cupNodes[identity]?.run(.sequence([.scaleX(to:0.08,duration:0.18),.run{[weak self] in
                 self?.cupNodes[identity]?.fillColor=self?.cupColors[identity] ?? .white
             },.scaleX(to:1,duration:0.18)]))
         }
-        run(.sequence([.wait(forDuration:0.8),.run{[weak self] in self?.resolveCups()}]))
+        run(.sequence([.wait(forDuration:0.46),.run{[weak self] in self?.phase=5;self?.resolveCups()}]))
     }
     private func resolveCups(){
         guard !ended else{return}
@@ -337,7 +350,7 @@ final class SpecialGameScene: ArenaScene {
         if round==5 {finish();return}
         phase=0;submitted=Array(repeating:false,count:4);answers=Array(repeating:-1,count:4)
         cups=Array(0..<6);refreshCircleTracking();drawCups()
-        run(.sequence([.wait(forDuration:1.4),.run{[weak self] in self?.phase=1;self?.shuffleCups()}]))
+        run(.sequence([.wait(forDuration:1.4),.run{[weak self] in self?.flipCups()}]))
     }
     private func startBees(){
         bees=(0..<4).map{_ in Int.random(in:1...30)}
@@ -397,7 +410,7 @@ final class SpecialGameScene: ArenaScene {
             else if game==30,let id=Int(name.dropFirst(5)),name.hasPrefix("tooth"),turn<humans {chooseTooth(id)}
             else if game==34,let id=Int(name.dropFirst(5)),name.hasPrefix("chest"),turn<humans {chooseChest(id)}
             else if game==36,let id=Int(name.dropFirst(4)),name.hasPrefix("card"),turn<humans {flip(id)}
-            else if game==37 && phase==2,let id=Int(name.dropFirst(3)),name.hasPrefix("cup"),turn<humans,let position=cups.firstIndex(of:id) {chooseCup(position)}
+            else if game==37 && phase==3,let id=Int(name.dropFirst(3)),name.hasPrefix("cup"),turn<humans,let position=cups.firstIndex(of:id) {chooseCup(position)}
             else if game==38 && phase==1,let id=Int(name.dropFirst(4)),name.hasPrefix("hive"),turn<humans {beeAnswer(id)}
         }
     }
@@ -493,7 +506,7 @@ final class SpecialGameScene: ArenaScene {
                        let second=pool.first(where:{$0 != first && seen[$0]==seen[first]}) {flip(first);flip(second)}
                     else {for pick in pool.shuffled().prefix(2){flip(pick)}}
                 }
-                if game==37 && phase==2 && turn==id {
+                if game==37 && phase==3 && turn==id && elapsed>=botTurnReady {
                     let observed=botTracksCircle[id] ? cups.firstIndex(of:original[id]):nil
                     chooseCup(observed ?? Int.random(in:0..<6))
                 }
@@ -550,8 +563,7 @@ final class SpecialGameScene: ArenaScene {
                 line.zPosition=31
             }
             if game==33 {let target=label(String(format:"Заданное время: %.2f с",targetSeconds),at:CGPoint(x:0,y:79),size:17,color:.systemYellow);target.zPosition=31}
-            button("МЕНЮ",at:CGPoint(x:0,y:-110),width:170){[weak self] in self?.controller?.openMenu()}
-            children.last?.zPosition=31
+            postMatchButtons(y:-110)
         }
     }
 }

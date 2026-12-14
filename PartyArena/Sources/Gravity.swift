@@ -191,7 +191,7 @@ final class GravityScene:ArenaScene {
                     let result=self.finishedAt[id].isInfinite ? "\(Int(self.progress[id])) м":"\(String(format:"%.2f",self.finishedAt[id])) с"
                     let line=self.label("\(rank+1). Игрок \(self.player(id)+1) • \(result)",at:CGPoint(x:0,y:25-CGFloat(rank)*27),size:16);line.zPosition=31
                 }
-                self.button("МЕНЮ",at:CGPoint(x:0,y:-108),width:160){[weak self] in self?.controller?.openMenu()}
+                self.postMatchButtons(y:-108)
                 self.children.last?.zPosition=31
             }
         }

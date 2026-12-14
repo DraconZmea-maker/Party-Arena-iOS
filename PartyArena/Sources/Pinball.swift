@@ -156,7 +156,7 @@ final class PinballScene: ArenaScene {
                 if tournament.round>=tournament.games.count {Store.shared.completeTournament()}
                 self.controller?.show(TournamentResultScene(size:self.size,controller:self.controller!,tournament:tournament,order:tournament.lastOrder))
             } else {
-                self.button("МЕНЮ",at:CGPoint(x:0,y:-155),width:145){[weak self] in self?.controller?.openMenu()}
+                self.postMatchButtons(y:-155)
             }
         }
     }

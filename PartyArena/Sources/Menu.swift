@@ -1,6 +1,27 @@
 import UIKit
 import SpriteKit
 
+enum FavoriteGames {
+    private static let key="arena.favoriteGames.v1"
+    static var ids:[Int] {UserDefaults.standard.array(forKey:key) as? [Int] ?? []}
+    static func contains(_ id:Int)->Bool {MiniGame.availableIDs.contains(id) && ids.contains(id)}
+    static func toggle(_ id:Int){
+        guard MiniGame.availableIDs.contains(id) else{return}
+        var current=ids.filter{MiniGame.availableIDs.contains($0)}
+        if let index=current.firstIndex(of:id){current.remove(at:index)}else{current.append(id)}
+        UserDefaults.standard.set(current,forKey:key)
+    }
+}
+
+enum GameRoulette {
+    static func actions(for chosen:Int,display:@escaping(Int)->Void)->[SKAction] {
+        (0..<12).flatMap { step -> [SKAction] in
+            let candidate=step==11 ? chosen:(MiniGame.availableIDs.randomElement() ?? chosen)
+            return [.run{display(candidate)},.wait(forDuration:0.045+Double(step)*0.025)]
+        }
+    }
+}
+
 extension SKColor {
     static let arenaBackground = SKColor(red:0.075,green:0.09,blue:0.19,alpha:1)
     static var players: [SKColor] {(0..<4).map{Store.shared.bodyColor($0)}}
@@ -86,24 +107,48 @@ class ArenaScene: SKScene {
             completion()
         },.wait(forDuration:0.55),.run {count.removeFromParent()}]))
     }
+    func postMatchButtons(y:CGFloat){
+        guard let controller=controller else{return}
+        func resultButton(_ title:String,_ x:CGFloat,_ width:CGFloat,_ color:SKColor,_ action:@escaping()->Void){
+            button(title,at:CGPoint(x:x,y:y),width:width,color:color,action:action)
+            children.last?.zPosition=31
+        }
+        if controller.randomSession {
+            resultButton("ИГРАТЬ СНОВА",-205,170,.systemGreen){[weak controller] in controller?.replay()}
+            resultButton("ДРУГАЯ ИГРА",0,170,.systemOrange){[weak controller] in
+                guard let controller=controller else{return}
+                controller.show(RandomGameScene(size:CGSize(width:852,height:393),controller:controller,humans:controller.activeHumans,bots:controller.activeBots))
+            }
+            resultButton("МЕНЮ",195,125,.systemIndigo){[weak controller] in controller?.openMenu()}
+        } else {
+            resultButton("ИГРАТЬ СНОВА",-105,175,.systemGreen){[weak controller] in controller?.replay()}
+            resultButton("МЕНЮ",115,140,.systemIndigo){[weak controller] in controller?.openMenu()}
+        }
+    }
 }
 
 final class MenuScene: ArenaScene {
     override func didMove(to view: SKView) {
         background()
-        label("✦ PARTY ARENA 2.8 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
+        label("✦ PARTY ARENA 2.9 ✦",at:CGPoint(x:0,y:140),size:36,color:.systemYellow)
         label("ИГРАЙТЕ ВМЕСТЕ",at:CGPoint(x:0,y:110),size:11,color:.lightGray)
         for n in 1...4 {
             button("\(n) \(n == 1 ? "ИГРОК" : "ИГРОКА")",at:CGPoint(x:CGFloat(n-1)*163-244,y:44),color:SKColor.players[n-1]) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:n)) }
         }
         button("ТУРНИР",at:CGPoint(x:-160,y:-21),color:.systemPurple) { [weak self] in self?.controller?.show(TournamentScene(size:self!.size,controller:self!.controller!)) }
-        button("СЛУЧАЙНАЯ ИГРА",at:CGPoint(x:0,y:-21),width:164,color:.systemOrange) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:2,random:true)) }
-        button("37 МИНИ-ИГР",at:CGPoint(x:160,y:-21),color:.systemPink) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:2)) }
+        button("🎲 СЛУЧАЙНАЯ ИГРА",at:CGPoint(x:0,y:-21),width:170,color:.systemOrange) { [weak self] in self?.controller?.show(RandomGameScene(size:self!.size,controller:self!.controller!)) }
+        button("35 МИНИ-ИГР",at:CGPoint(x:160,y:-21),color:.systemPink) { [weak self] in self?.controller?.show(LibraryScene(size:self!.size,controller:self!.controller!,players:2)) }
         button("ДОСТИЖЕНИЯ",at:CGPoint(x:0,y:-77),width:180,color:.systemPurple){[weak self] in self?.controller?.show(AchievementsScene(size:self!.size,controller:self!.controller!))}
         button("ПЕРСОНАЖИ",at:CGPoint(x:200,y:-77),width:180,color:.systemTeal){[weak self] in self?.controller?.show(CharacterScene(size:self!.size,controller:self!.controller!))}
         button("⚙",at:CGPoint(x:330,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(SettingsScene(size:self!.size,controller:self!.controller!)) }
         button("◷",at:CGPoint(x:274,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(StatisticsScene(size:self!.size,controller:self!.controller!)) }
         button("?",at:CGPoint(x:218,y:153),width:48,color:.darkGray) { [weak self] in self?.controller?.show(RulesScene(size:self!.size,controller:self!.controller!)) }
+        if let saved=Tournament.restore() {
+            button("ПРОДОЛЖИТЬ ТУРНИР \(saved.round)/\(saved.games.count)",at:CGPoint(x:0,y:-142),width:290,color:.systemGreen){[weak self] in
+                guard let self=self else{return}
+                self.controller?.startGame(saved.games[saved.round],humans:saved.humans,bots:saved.bots,tournament:saved)
+            }
+        }
         label("Один телефон • До четырёх игроков • Без интернета",at:CGPoint(x:0,y:-118),size:15,color:.systemTeal)
     }
 }
@@ -113,16 +158,19 @@ final class LibraryScene: ArenaScene {
     var page = 0
     var bots = 0
     let random: Bool
+    private var favoritesOnly=false
+    private var visible:[Int] {favoritesOnly ? MiniGame.availableIDs.filter{FavoriteGames.contains($0)}:MiniGame.availableIDs}
     init(size: CGSize, controller: GameController, players: Int, random: Bool = false) { playersCount = players; self.random = random; bots = players == 1 ? 1 : 0; super.init(size:size,controller:controller) }
     required init?(coder:NSCoder) { fatalError() }
     override func didMove(to view:SKView) { if random { start(MiniGame.availableIDs.randomElement()!); return }; draw() }
     func draw() {
         removeAllChildren(); buttons.removeAll(); background()
-        label("ВЫБЕРИ ИГРУ",at:CGPoint(x:0,y:160),size:26,color:.systemYellow)
+        label(favoritesOnly ? "ИЗБРАННОЕ":"ВЫБЕРИ ИГРУ",at:CGPoint(x:0,y:160),size:26,color:.systemYellow)
         button("←",at:CGPoint(x:-340,y:155),width:45) { [weak self] in self?.controller?.openMenu() }
+        button(favoritesOnly ? "ВСЕ":"★ ИЗБРАННОЕ",at:CGPoint(x:160,y:155),width:125,color:.systemOrange){[weak self] in self?.favoritesOnly.toggle();self?.page=0;self?.draw()}
         button("БОТЫ: \(bots)",at:CGPoint(x:320,y:155),width:120,color:.systemTeal) { [weak self] in guard let self = self else{return}; self.bots = (self.bots+1)%(5-self.playersCount); self.draw() }
-        for i in 0..<10 where page*10+i < MiniGame.availableIDs.count {
-            let index = MiniGame.availableIDs[page*10+i]
+        for i in 0..<10 where page*10+i < visible.count {
+            let index = visible[page*10+i]
             let game = MiniGame.all[index]
             let x = CGFloat(i%5)*155-310, y = CGFloat(1-i/5)*110-57
             let tile=ArenaArt.cover(index,size:CGSize(width:145,height:92))
@@ -130,13 +178,70 @@ final class LibraryScene: ArenaScene {
             let title=label(game.title,at:CGPoint(x:x,y:y-32),size:11)
             title.zPosition=3;title.name="game\(index)"
             buttons["game\(index)"] = { [weak self] in self?.start(index) }
+            button(FavoriteGames.contains(index) ? "★":"☆",at:CGPoint(x:x+54,y:y+29),width:32,color:.systemOrange){[weak self] in FavoriteGames.toggle(index);self?.draw()}
         }
-        let pages = (MiniGame.availableIDs.count+9)/10
+        if visible.isEmpty {label("Пока нет избранных игр",at:.zero,size:19)}
+        let pages = max(1,(visible.count+9)/10)
         label("\(page+1) / \(pages)",at:CGPoint(x:0,y:-160),size:15)
         button("◀",at:CGPoint(x:-80,y:-160),width:55) { [weak self] in guard let self = self else{return}; self.page = (self.page+pages-1)%pages; self.draw() }
         button("▶",at:CGPoint(x:80,y:-160),width:55) { [weak self] in guard let self = self else{return}; self.page = (self.page+1)%pages; self.draw() }
     }
     func start(_ index:Int) { controller?.startGame(index,humans:playersCount,bots:bots) }
+}
+
+final class RandomGameScene: ArenaScene {
+    var humans=1,bots=1
+    convenience init(size:CGSize,controller:GameController,humans:Int,bots:Int){self.init(size:size,controller:controller);self.humans=humans;self.bots=bots}
+    private var choosing=false
+    override func didMove(to view:SKView){draw()}
+    func draw(){
+        removeAllChildren();buttons.removeAll();background()
+        label("СЛУЧАЙНАЯ ИГРА",at:CGPoint(x:0,y:135),size:30,color:.systemYellow)
+        button("←",at:CGPoint(x:-350,y:147),width:50){[weak self] in self?.controller?.showMainMenu()}
+        button("ЛЮДИ: \(humans)",at:CGPoint(x:-125,y:30),width:180){[weak self] in
+            guard let self=self else{return};self.humans=self.humans%4+1
+            self.bots=max(0,min(self.bots,4-self.humans));if self.humans+self.bots<2 {self.bots=1};self.draw()
+        }
+        button("БОТЫ: \(bots)",at:CGPoint(x:125,y:30),width:180){[weak self] in
+            guard let self=self else{return};self.bots=(self.bots+1)%(5-self.humans)
+            if self.humans+self.bots<2 {self.bots=1};self.draw()
+        }
+        label("Всего: \(humans+bots) • персонажи и аксессуары сохраняются",at:CGPoint(x:0,y:-32),size:16)
+        button("ВЫБРАТЬ ИГРУ",at:CGPoint(x:0,y:-115),width:235,color:.systemOrange){[weak self] in self?.spin()}
+    }
+    func spin(){
+        guard !choosing else{return};choosing=true
+        removeAllChildren();buttons.removeAll();background()
+        label("СЛУЧАЙНЫЙ ВЫБОР",at:CGPoint(x:0,y:145),size:26,color:.systemYellow)
+        let chosen=MiniGame.availableIDs.randomElement()!
+        let holder=SKNode();addChild(holder)
+        let caption=label("",at:CGPoint(x:0,y:-100),size:23,color:.systemYellow)
+        var actions=GameRoulette.actions(for:chosen){id in
+            holder.removeAllChildren();holder.addChild(ArenaArt.cover(id,size:CGSize(width:260,height:170)))
+            caption.text=MiniGame.all[id].title
+        }
+        actions.append(.wait(forDuration:0.8));actions.append(.run{[weak self] in
+            guard let self=self else{return};self.controller?.randomSession=true
+            self.controller?.startGame(chosen,humans:self.humans,bots:self.bots)
+        })
+        run(.sequence(actions))
+    }
+}
+
+final class TournamentExitScene: ArenaScene {
+    let tournament:Tournament
+    init(size:CGSize,controller:GameController,tournament:Tournament){self.tournament=tournament;super.init(size:size,controller:controller)}
+    required init?(coder:NSCoder){fatalError()}
+    override func didMove(to view:SKView){
+        background();label("НЕЗАВЕРШЁННЫЙ ТУРНИР",at:CGPoint(x:0,y:125),size:27,color:.systemYellow)
+        label("Завершено \(tournament.round) из \(tournament.games.count) игр",at:CGPoint(x:0,y:74),size:18)
+        button("СОХРАНИТЬ И ВЫЙТИ",at:CGPoint(x:0,y:15),width:265,color:.systemGreen){[weak self] in self?.tournament.save();self?.controller?.showMainMenu()}
+        button("ПРОДОЛЖИТЬ ТУРНИР",at:CGPoint(x:0,y:-48),width:265){[weak self] in
+            guard let self=self else{return}
+            self.controller?.startGame(self.tournament.games[self.tournament.round],humans:self.tournament.humans,bots:self.tournament.bots,tournament:self.tournament)
+        }
+        button("ЗАВЕРШИТЬ БЕЗ СОХРАНЕНИЯ",at:CGPoint(x:0,y:-111),width:290,color:.systemRed){[weak self] in Tournament.clear();self?.controller?.showMainMenu()}
+    }
 }
 
 final class SettingsScene: ArenaScene {
@@ -263,8 +368,9 @@ final class TournamentScene: ArenaScene {
 
 final class TournamentSetupScene: ArenaScene {
     let count:Int
-    var humans = 2, bots = 0, manual = false, page = 0
+    var humans = 2, bots = 0, manual = false, page = 0, favoritesOnly=false
     var selected: [Int] = []
+    private var visibleGames:[Int] {favoritesOnly ? MiniGame.availableIDs.filter{FavoriteGames.contains($0)}:MiniGame.availableIDs}
     private var randomSelecting=false
     init(size:CGSize,controller:GameController,count:Int){self.count = count;super.init(size:size,controller:controller)}
     required init?(coder:NSCoder){fatalError()}
@@ -284,17 +390,19 @@ final class TournamentSetupScene: ArenaScene {
         }
         button(manual ? "ВЫБОР ИГР":"РАНДОМ",at:CGPoint(x:185,y:95),width:180,color:.systemPink){[weak self] in self?.manual.toggle();self?.draw()}
         if manual {
-            for i in 0..<8 where page*8+i < MiniGame.availableIDs.count {
-                let id = MiniGame.availableIDs[page*8+i], x = CGFloat(i%4)*177-265, y = CGFloat(1-i/4)*56-24
+            button(favoritesOnly ? "ВСЕ ИГРЫ":"★ ИЗБРАННОЕ",at:CGPoint(x:340,y:95),width:120,color:.systemOrange){[weak self] in self?.favoritesOnly.toggle();self?.page=0;self?.draw()}
+            for i in 0..<8 where page*8+i < visibleGames.count {
+                let id = visibleGames[page*8+i], x = CGFloat(i%4)*177-265, y = CGFloat(1-i/4)*56-24
                 let card=ArenaArt.cover(id,size:CGSize(width:166,height:52))
                 card.position=CGPoint(x:x,y:y);card.name="pick\(id)";addChild(card)
                 if selected.contains(id){let ring=SKShapeNode(rectOf:CGSize(width:166,height:52),cornerRadius:14);ring.strokeColor = .systemGreen;ring.lineWidth=5;ring.fillColor = .clear;card.addChild(ring)}
                 let title=label(MiniGame.all[id].title,at:CGPoint(x:x,y:y-18),size:11,name:"pick\(id)");title.zPosition=5
                 buttons["pick\(id)"]={[weak self] in guard let self=self else{return};if let at=self.selected.firstIndex(of:id){self.selected.remove(at:at)}else if self.selected.count<self.count{self.selected.append(id)};self.draw()}
             }
-            button("◀",at:CGPoint(x:-315,y:-116),width:48){[weak self] in guard let self = self else{return};self.page = (self.page+4)%5;self.draw()}
-            label("\(selected.count)/\(count) • стр. \(page+1)/5",at:CGPoint(x:0,y:-116),size:14)
-            button("▶",at:CGPoint(x:315,y:-116),width:48){[weak self] in guard let self = self else{return};self.page = (self.page+1)%5;self.draw()}
+            let pages=max(1,(visibleGames.count+7)/8)
+            button("◀",at:CGPoint(x:-315,y:-116),width:48){[weak self] in guard let self = self else{return};self.page = (self.page+pages-1)%pages;self.draw()}
+            label("\(selected.count)/\(count) • стр. \(page+1)/\(pages)",at:CGPoint(x:0,y:-116),size:14)
+            button("▶",at:CGPoint(x:315,y:-116),width:48){[weak self] in guard let self = self else{return};self.page = (self.page+1)%pages;self.draw()}
         } else {
             label("Нажми «НАЧАТЬ»: карточки выберутся без повторов",at:CGPoint(x:0,y:0),size:17)
         }
@@ -307,6 +415,18 @@ final class TournamentSetupScene: ArenaScene {
     }
     private func startTournament(_ games:[Int]){
         guard games.count==count else{return}
+        if Tournament.restore() != nil {
+            buttons.removeAll();removeAllChildren();background()
+            label("ЗАМЕНИТЬ СОХРАНЁННЫЙ ТУРНИР?",at:CGPoint(x:0,y:80),size:24,color:.systemYellow)
+            button("ОСТАВИТЬ",at:CGPoint(x:-120,y:-30),width:180){[weak self] in self?.draw()}
+            button("ЗАМЕНИТЬ",at:CGPoint(x:120,y:-30),width:180,color:.systemRed){[weak self] in
+                Tournament.clear();self?.launchTournament(games)
+            }
+            return
+        }
+        launchTournament(games)
+    }
+    private func launchTournament(_ games:[Int]){
         let teamBots=humans==3 && bots==0 && games.contains(1) ? 1:bots
         let tournament=Tournament(games:games,humans:humans,bots:teamBots)
         tournament.randomSelection = !manual
@@ -327,25 +447,23 @@ final class TournamentSetupScene: ArenaScene {
         }
         var actions:[SKAction]=[]
         for (index,game) in games.enumerated(){
-            for step in 0..<8 {
-                let candidate=step==7 ? game:MiniGame.availableIDs.randomElement()!
-                actions.append(.run{[weak self] in
+            actions.append(contentsOf:GameRoulette.actions(for:game){[weak self] candidate in
                     guard let self=self else{return}
                     let preview=previews[index]
                     preview.removeAllChildren()
                     preview.addChild(ArenaArt.cover(candidate,size:slots[index].size))
                     captions[index].text=MiniGame.all[candidate].title
-                    if step==7 {title.text="СЛУЧАЙНЫЙ ВЫБОР \(index+1)/\(self.count)"}
+                    if candidate==game {title.text="СЛУЧАЙНЫЙ ВЫБОР \(index+1)/\(self.count)"}
                 })
-                actions.append(.wait(forDuration:0.045+Double(step)*0.027))
-            }
         }
         actions.append(.wait(forDuration:1.1));actions.append(.run{[weak self] in self?.startTournament(games)})
         run(.sequence(actions))
     }
 }
 
-final class Tournament {
+final class Tournament: Codable {
+    var identifier=UUID().uuidString
+    var roundTracks:[Int:Int]=[:]
     var games:[Int]
     let humans:Int, bots:Int
     var round = 0, scores = [Int](repeating:0,count:4)
@@ -359,6 +477,20 @@ final class Tournament {
     var activeHumans:Int{activeIDs.filter{$0<humans}.count}
     var activeBots:Int{activeIDs.count-activeHumans}
     init(games:[Int],humans:Int,bots:Int){self.games = games;self.humans = humans;self.bots = bots;activeIDs=Array(0..<(humans+bots))}
+    func save(){
+        guard round<games.count,let data=try? JSONEncoder().encode(self) else{return}
+        UserDefaults.standard.set(data,forKey:"arena.tournament.v1")
+    }
+    static func restore()->Tournament? {
+        guard let data=UserDefaults.standard.data(forKey:"arena.tournament.v1"),
+              let result=try? JSONDecoder().decode(Tournament.self,from:data),result.round<result.games.count else{return nil}
+        for index in result.games.indices where !MiniGame.availableIDs.contains(result.games[index]) {
+            result.games[index]=MiniGame.availableIDs[(index+result.round)%MiniGame.availableIDs.count]
+        }
+        result.save()
+        return result
+    }
+    static func clear(){UserDefaults.standard.removeObject(forKey:"arena.tournament.v1")}
     func award(_ order:[Int],draw:Bool=false,tieRanks:[Int]?=nil) {
         lastDraw=draw
         lastAwards = [Int](repeating:0,count:4)
@@ -373,6 +505,7 @@ final class Tournament {
         }
         round += 1
         if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
+        save()
     }
     func awardTeams(_ winning:[Int],order:[Int],draw:Bool){
         lastDraw=draw;lastAwards=[Int](repeating:0,count:4)
@@ -389,6 +522,7 @@ final class Tournament {
         }
         round+=1
         if round==games.count/2 {lastAtHalf=scores.prefix(humans).max() == scores.prefix(humans+bots).min()}
+        save()
     }
 }
 
@@ -406,6 +540,7 @@ final class TournamentResultScene: ArenaScene {
             ray.zRotation=CGFloat(i)*(.pi/12);ray.zPosition = -3;addChild(ray)
         }
         let complete = tournament.round >= tournament.games.count
+        if complete {Tournament.clear();controller?.activeTournament=nil}
         if complete && !tournament.achievementsRecorded {
             tournament.achievementsRecorded=true
             let leaders=ArenaRules.leaders(tournament.scores,count:tournament.humans+tournament.bots)

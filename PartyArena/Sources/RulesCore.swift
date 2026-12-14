@@ -87,15 +87,21 @@ enum ArenaRules {
     static func cupSwaps(marked:Int,steps:Int)->[(Int,Int)] {
         precondition((1...6).contains(marked))
         var positions=Array(0..<6),moves:[(Int,Int)]=[]
+        var moved=Set<Int>()
         for _ in 0..<max(steps,marked*2) {
             let a=Int.random(in:0..<6),other=Int.random(in:0..<5)
             let b=other>=a ? other+1:other
+            moved.insert(positions[a]);moved.insert(positions[b])
+            positions.swapAt(a,b);moves.append((a,b))
+        }
+        for identity in 0..<6 where !moved.contains(identity) {
+            let a=positions.firstIndex(of:identity)!,b=(a+1)%6
             positions.swapAt(a,b);moves.append((a,b))
         }
         // End with a derangement of all tracked identities, preserving the animated moves.
         for identity in 0..<marked where positions.firstIndex(of:identity)==identity {
             let a=identity
-            let choices=(0..<6).filter{$0 != a && positions[$0] != a}
+            let choices=(0..<6).filter{$0 != a && positions[$0] != a && !(positions[a]<marked && positions[a]==$0)}
             let b=choices.randomElement() ?? (a+1)%6
             positions.swapAt(a,b);moves.append((a,b))
         }
@@ -104,6 +110,37 @@ enum ArenaRules {
     static func cupsReadyToReveal(_ answered:[Bool],count:Int)->Bool {
         guard (1...4).contains(count),answered.count>=count else{return false}
         return answered.prefix(count).allSatisfy{$0}
+    }
+}
+
+enum ArcheryPhysics {
+    static let gravity:CGFloat=140
+    static let launch=CGPoint(x:-310,y:-65)
+    static let targetX:CGFloat=115
+    static let targetY:CGFloat = -15
+    static let groundY:CGFloat = -130
+    static func position(power:Int,angle:CGFloat,time:CGFloat)->CGPoint {
+        let speed=CGFloat(max(0,min(100,power)))*6.5
+        return CGPoint(x:launch.x+cos(angle)*speed*time,
+                       y:launch.y+sin(angle)*speed*time-gravity*time*time/2)
+    }
+    static func impactHeight(power:Int,angle:CGFloat)->CGFloat? {
+        let vx=CGFloat(power)*6.5*cos(angle)
+        guard vx>0.01 else{return nil}
+        let t=(targetX-launch.x)/vx
+        let point=position(power:power,angle:angle,time:t)
+        return point.y>=groundY ? point.y:nil
+    }
+    static func points(_ height:CGFloat?)->Int {
+        guard let height=height else{return 0}
+        let error=abs(height-targetY)
+        if error<=16{return 100}
+        if error<=35{return 50}
+        if error<=62{return 25}
+        return 0
+    }
+    static var markerX:CGFloat {
+        launch.x+650*sqrt(2*(launch.y-groundY)/gravity)
     }
 }
 

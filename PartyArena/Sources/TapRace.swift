@@ -103,8 +103,7 @@ final class TapRaceScene:ArenaScene {
                 shade.fillColor = .black.withAlphaComponent(0.95);shade.strokeColor = .systemYellow;shade.zPosition=30;self.addChild(shade)
                 let title=self.label("ПОБЕДИЛ ИГРОК \(self.player(best)+1)",at:CGPoint(x:0,y:55),size:23,color:.systemYellow);title.zPosition=31
                 for (rank,id) in order.enumerated(){let line=self.label("\(rank+1). Игрок \(self.player(id)+1) • \(Int(self.progress[id]/8)) нажатий",at:CGPoint(x:0,y:18-CGFloat(rank)*25),size:15);line.zPosition=31}
-                self.button("МЕНЮ",at:CGPoint(x:0,y:-92),width:160){[weak self] in self?.controller?.openMenu()}
-                self.children.last?.zPosition=31
+                self.postMatchButtons(y:-92)
             }
         }
     }

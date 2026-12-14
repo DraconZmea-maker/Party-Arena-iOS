@@ -138,7 +138,7 @@ final class MemoryGameScene: ArenaScene {
                 shade.fillColor = .black;shade.strokeColor = .systemYellow;shade.zPosition=40;self.addChild(shade)
                 let title=self.label(draw ? "НИЧЬЯ":"ПОБЕДИЛ \(order[0]+1)-Й ИГРОК",at:CGPoint(x:0,y:57),size:25)
                 title.zPosition=41
-                self.button("МЕНЮ",at:CGPoint(x:0,y:-70),width:170){[weak self] in self?.controller?.openMenu()}
+                self.postMatchButtons(y:-70)
                 self.children.last?.zPosition=41
             }
         }

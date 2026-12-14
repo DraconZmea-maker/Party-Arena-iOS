@@ -14,6 +14,11 @@ import SpriteKit
 
 final class GameController: UIViewController {
     let viewSK = SKView()
+    var activeTournament:Tournament?
+    var randomSession=false
+    var activeTrack:Int?
+    var activeGame:Int?
+    var activeHumans=1,activeBots=1
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
     override var prefersStatusBarHidden: Bool { true }
     override func loadView() { view = viewSK }
@@ -37,42 +42,55 @@ final class GameController: UIViewController {
         scene.scaleMode = .resizeFill
         viewSK.presentScene(scene, transition: .fade(withDuration: 0.25))
     }
-    func openMenu() { show(MenuScene(size: CGSize(width: 852, height: 393), controller: self)) }
+    func openMenu() {
+        if let tournament=activeTournament,tournament.round<tournament.games.count {
+            show(TournamentExitScene(size:CGSize(width:852,height:393),controller:self,tournament:tournament))
+        } else {showMainMenu()}
+    }
+    func showMainMenu(){activeTournament=nil;randomSession=false;show(MenuScene(size:CGSize(width:852,height:393),controller:self))}
+    func replay(){guard let id=activeGame else{return};startGame(id,humans:activeHumans,bots:activeBots,track:activeTrack)}
     private func smokeAllScenes(){
         UserDefaults.standard.set(0,forKey:"smokeScenesCompleted")
         var next=0
         Timer.scheduledTimer(withTimeInterval:1.2,repeats:true){[weak self] timer in
             guard let self=self else{timer.invalidate();return}
-            if next>=94 {timer.invalidate();return}
+            if next>=93 {timer.invalidate();return}
             if next<MiniGame.availableIDs.count {let id=MiniGame.availableIDs[next];self.startGame(id,humans:1,bots:3,track:[15,28,35].contains(id) ? 0:nil)}
-            else if next<39 {self.startGame(1,humans:next-34,bots:0)}
-            else if next<49 {self.startGame(28,humans:1,bots:3,track:next-39)}
-            else if next<64 {self.startGame(15,humans:1,bots:3,track:next-49)}
-            else {self.startGame(35,humans:1,bots:3,track:next-64)}
+            else if next<38 {self.startGame(1,humans:next-33,bots:0)}
+            else if next<48 {self.startGame(28,humans:1,bots:3,track:next-38)}
+            else if next<63 {self.startGame(15,humans:1,bots:3,track:next-48)}
+            else {self.startGame(35,humans:1,bots:3,track:next-63)}
             next+=1
             UserDefaults.standard.set(next,forKey:"smokeScenesCompleted")
         }
     }
     func startGame(_ game:Int,humans:Int,bots:Int,tournament:Tournament?=nil,track:Int?=nil){
+        guard MiniGame.availableIDs.contains(game) else{return}
+        activeTournament=tournament
+        activeGame=game;activeHumans=humans;activeBots=bots
+        activeTrack=track ?? tournament.flatMap{$0.roundTracks[$0.round]} ?? ([2,15,28,35].contains(game) && (tournament != nil || randomSession) ? Int.random(in:0..<(game==2 ? 5:game==15 ? 15:game==28 ? 10:30)):nil)
+        if let tournament=tournament,let selected=activeTrack {tournament.roundTracks[tournament.round]=selected}
+        tournament?.save()
         AchievementCenter.shared.useAccessories(humans:humans)
         let size=CGSize(width:852,height:393)
         let bots=game==1 && humans+bots==3 && tournament==nil ? bots+1:bots
-        if game==17 {show(PinballScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        if game==14 {show(ArcheryScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
+        else if game==17 {show(PinballScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==28 {
             if tournament==nil && track==nil {show(HorseLevelScene(size:size,controller:self,humans:humans,bots:bots))}
-            else {show(HorseRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<HorseCourse.tracks.count)))}
+            else {show(HorseRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,track:activeTrack ?? 0))}
         }
         else if game==25 {show(ChickenScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==4 {show(TapRaceScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game==35 {
             if tournament==nil && track==nil {show(GravityLevelScene(size:size,controller:self,humans:humans,bots:bots))}
-            else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:track ?? Int.random(in:0..<GravityCourse.levels.count)))}
+            else {show(GravityScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament,level:activeTrack ?? 0))}
         }
         else if game==24 {show(MemoryGameScene(size:size,controller:self,humans:humans,bots:bots,tournament:tournament))}
         else if game>=30 || game==23 {show(SpecialGameScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
         else if game==15 && tournament==nil && track==nil {show(ParkourLevelScene(size:size,controller:self,humans:humans,bots:bots))}
         else if game==2 || game==15 {
-            show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:track ?? Int.random(in:0..<(game==15 ? 15:5))))
+            show(CourseScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament,track:activeTrack ?? 0))
         } else {show(PlayScene(size:size,controller:self,game:game,humans:humans,bots:bots,tournament:tournament))}
     }
 }
@@ -82,7 +100,7 @@ struct MiniGame {
     let rule: String
     let symbol: String
     // Keep old IDs for existing saved statistics and achievements.
-    static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 20 && $0 != 18 }
+    static let availableIDs:[Int] = (0..<39).filter { $0 != 9 && $0 != 18 && $0 != 19 && $0 != 20 }
     static func stableID(_ index:Int)->String {
         if index==4 {return "tap_race"}
         if index==17 {return "pinball"}
@@ -104,12 +122,12 @@ struct MiniGame {
         .init(title:"Рыбалка",rule:"Лови рыбу, пока идёт время",symbol:"🎣"),
         .init(title:"Лабиринт",rule:"Исследуй скрытые коридоры и первым найди выход",symbol:"🧩"),
         .init(title:"Золотая лихорадка",rule:"Собери больше золота",symbol:"🪙"),
-        .init(title:"Лучники",rule:"Попади стрелой в соперника",symbol:"🏹"),
+        .init(title:"Лучники",rule:"Сделай два выстрела по мишени, выбирая угол и силу",symbol:"🏹"),
         .init(title:"Паркур",rule:"Преодолей трассу первым",symbol:"🏃"),
         .init(title:"Падающие платформы",rule:"Останься на безопасной плитке",symbol:"🟪"),
         .init(title:"Пинг-понг",rule:"Поворачивай ракетки и забивай мяч в ворота",symbol:"◉"),
         .init(title:"Морская битва (архив)",rule:"Недоступна в актуальной библиотеке",symbol:""),
-        .init(title:"Гонки на лодках",rule:"Обойди буйки и финишируй",symbol:"🚤"),
+        .init(title:"Гонки на лодках (архив)",rule:"Недоступна в актуальной библиотеке",symbol:""),
         .init(title:"Пинг-понг",rule:"Отбей мяч ракеткой",symbol:"🏓"),
         .init(title:"Снежки",rule:"Попади снежком в соперника",symbol:"⛄"),
         .init(title:"Захват территории",rule:"Закрась больше клеток",symbol:"🎨"),
